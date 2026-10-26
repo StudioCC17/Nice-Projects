@@ -98,7 +98,7 @@ export function StudioOverlay({studio}: StudioOverlayProps) {
             <span className={styles.footerItem}>{footerLocations}</span>
           )}
           {email && (
-            <a href={`mailto:${email}`} className={styles.footerLink}>{email}</a>
+            <a href={`mailto:${email.trim()}`} className={styles.footerLink}>{email.trim()}</a>
           )}
           {instagramUrl && (
             <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className={styles.footerLink}>Instagram</a>

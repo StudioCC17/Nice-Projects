@@ -11,59 +11,73 @@ interface HomeClientProps {
   settings: any
   projects: any[]
   studio: any
+  initialView?: 'work' | 'studio'
 }
 
-function isReturningFromGallery(): boolean {
-  if (typeof window === 'undefined') return false
-  return sessionStorage.getItem('scrollPosition') !== null
-}
+export function HomeClient({settings, projects, studio, initialView = 'work'}: HomeClientProps) {
+  // Whether we've come back from a project gallery is only knowable in the
+  // browser (sessionStorage), so the first render always matches the server
+  // and the layout effect below adjusts state before the first paint.
+  const [returning, setReturning] = useState(false)
 
-export function HomeClient({settings, projects, studio}: HomeClientProps) {
-  const returning = useRef(isReturningFromGallery())
-
-  const [isStudioView, setIsStudioView] = useState(false)
+  const [isStudioView, setIsStudioView] = useState(initialView === 'studio')
   const [isNavigating, setIsNavigating] = useState(false)
-  const [splashActive, setSplashActive] = useState(!returning.current)
-  const [isReturningFade, setIsReturningFade] = useState(returning.current)
+  const [splashActive, setSplashActive] = useState(initialView === 'work')
+  const [isReturningFade, setIsReturningFade] = useState(false)
 
   const scrollBeforeStudio = useRef(0)
+  const pendingScroll = useRef<number | null>(null)
 
-const logoUrl = settings?.logo?.asset?.url
-const logoMobileUrl = settings?.logoMobile?.asset?.url
-const landingMode = settings?.landingMode ?? 'random'
-const landingImages =
-landingMode === 'curated'
-? settings?.curatedPoolImages?.length
-  ? settings.curatedPoolImages
-  : settings?.landingImages // fallback if curated is empty
-: settings?.landingImages
-const hasSplash = logoUrl && landingImages?.length > 0
+  const logoUrl = settings?.logo?.asset?.url
+  const logoMobileUrl = settings?.logoMobile?.asset?.url
+  const landingMode = settings?.landingMode ?? 'random'
+  const landingImages =
+    landingMode === 'curated'
+      ? settings?.curatedPoolImages?.length
+        ? settings.curatedPoolImages
+        : settings?.landingImages // fallback if curated is empty
+      : settings?.landingImages
+  const hasSplash = logoUrl && landingImages?.length > 0
 
   useLayoutEffect(() => {
-    if (!returning.current) return
-
     const saved = sessionStorage.getItem('scrollPosition')
-    if (!saved) return
+    if (saved === null) return
 
-    const scrollY = parseInt(saved, 10)
     sessionStorage.removeItem('scrollPosition')
-    window.scrollTo(0, scrollY)
+    pendingScroll.current = parseInt(saved, 10)
+    setReturning(true)
+    setSplashActive(false)
+    setIsReturningFade(true)
   }, [])
 
+  // Restore scroll once the splash has been removed from the layout.
+  useLayoutEffect(() => {
+    if (!returning || pendingScroll.current === null) return
+    window.scrollTo(0, pendingScroll.current)
+    pendingScroll.current = null
+  }, [returning])
+
   useEffect(() => {
-    if (!returning.current) return
+    if (!returning) return
     // Wait one paint at opacity: 0, then flip to opacity: 1 so the transition fires
     requestAnimationFrame(() => {
       requestAnimationFrame(() => setIsReturningFade(false))
     })
-  }, [])
+  }, [returning])
+
+  // Keep the address bar in step with the panel so the Studio view has a
+  // shareable URL. replaceState avoids adding history entries.
+  const setView = (studioView: boolean) => {
+    setIsStudioView(studioView)
+    window.history.replaceState(null, '', studioView ? '/about' : '/')
+  }
 
   const handleToggleView = () => {
     if (!isStudioView) {
       scrollBeforeStudio.current = window.scrollY
       window.scrollTo(0, 0)
     }
-    setIsStudioView((prev) => !prev)
+    setView(!isStudioView)
   }
 
   useEffect(() => {
@@ -72,25 +86,25 @@ const hasSplash = logoUrl && landingImages?.length > 0
     }
   }, [isStudioView])
 
-const showHeader = !hasSplash || !splashActive
-const shouldFadeHeader = returning.current
+  const showHeader = !hasSplash || !splashActive
 
-return (
-  <>
-    {showHeader && (
-      <Header
-        logoUrl={logoUrl}
-        logoMobileUrl={logoMobileUrl}
-        isStudioView={isStudioView}
-        onToggleView={handleToggleView}
-        isNavigating={isNavigating}
-        shouldFade={shouldFadeHeader}
-      />
-    )}
+  return (
+    <div className="site">
+      {showHeader && (
+        <Header
+          logoUrl={logoUrl}
+          logoMobileUrl={logoMobileUrl}
+          isStudioView={isStudioView}
+          onToggleView={handleToggleView}
+          isNavigating={isNavigating}
+          shouldFade={returning}
+        />
+      )}
 
       <main className={styles.main}>
         <div
           className={`${styles.workView} ${isStudioView ? styles.hidden : ''} ${isNavigating ? styles.fadeOut : ''} ${isReturningFade ? styles.returning : ''}`}
+          aria-hidden={isStudioView || undefined}
         >
           {hasSplash && splashActive && (
             <LandingSplash
@@ -101,7 +115,7 @@ return (
               onScrolledPast={() => {}}
               onStudioClick={() => {
                 setSplashActive(false)
-                setIsStudioView(true)
+                setView(true)
               }}
             />
           )}
@@ -111,10 +125,11 @@ return (
 
         <div
           className={`${styles.studioOverlay} ${isStudioView ? styles.active : ''}`}
+          aria-hidden={!isStudioView || undefined}
         >
           {studio && <StudioOverlay studio={studio} />}
         </div>
       </main>
-    </>
+    </div>
   )
 }

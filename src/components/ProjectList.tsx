@@ -1,6 +1,7 @@
 'use client'
 
 import {useCallback, useState} from 'react'
+import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {urlFor} from '@/lib/sanity-image'
 import styles from './ProjectList.module.css'
@@ -28,6 +29,7 @@ interface PositionedImage {
 
 interface FeaturedImages {
   primaryImage: number
+  primaryImageKey?: string
   images: PositionedImage[]
 }
 
@@ -48,32 +50,64 @@ export function ProjectList({projects, onNavigate}: ProjectListProps) {
 
   return (
     <div className={styles.projectsList}>
-      {projects.map((project) => (
-        <ProjectSection key={project._id} project={project} onNavigate={onNavigate} />
+      {projects.map((project, index) => (
+        <ProjectSection
+          key={project._id}
+          project={project}
+          onNavigate={onNavigate}
+          eager={index === 0}
+        />
       ))}
     </div>
   )
 }
 
-function ProjectSection({project, onNavigate}: {project: Project; onNavigate?: () => void}) {
+/**
+ * The image the project title sits beneath. Prefers the image's key (stable
+ * when images are reordered in the Studio) and falls back to the older
+ * index-based field for documents saved before the key existed.
+ */
+function getPrimaryIndex(featuredImages: FeaturedImages): number {
+  if (featuredImages.primaryImageKey) {
+    const index = featuredImages.images.findIndex(
+      (img) => img._key === featuredImages.primaryImageKey,
+    )
+    if (index !== -1) return index
+  }
+  return featuredImages.primaryImage ?? 0
+}
+
+function ProjectSection({
+  project,
+  onNavigate,
+  eager,
+}: {
+  project: Project
+  onNavigate?: () => void
+  eager: boolean
+}) {
   const router = useRouter()
   const {featuredImages, title, slug} = project
 
   if (!featuredImages?.images?.length) return null
 
-  const primaryIndex = featuredImages.primaryImage ?? 0
+  const primaryIndex = getPrimaryIndex(featuredImages)
+  const href = `/projects/${slug}`
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Let cmd/ctrl/shift/middle-click open a new tab or window as normal.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
     sessionStorage.setItem('scrollPosition', String(window.scrollY))
     onNavigate?.()
     setTimeout(() => {
-      router.push(`/projects/${slug}`)
+      router.push(href)
     }, 300)
   }
 
   return (
     <section className={styles.project}>
-      <div className={styles.projectLink} onClick={handleClick}>
+      <Link href={href} className={styles.projectLink} onClick={handleClick} aria-label={title}>
         <div className={styles.canvas}>
           {featuredImages.images.map((img, index) => (
             <ProjectImage
@@ -82,6 +116,7 @@ function ProjectSection({project, onNavigate}: {project: Project; onNavigate?: (
               title={title}
               isPrimary={index === primaryIndex}
               variant="canvas"
+              eager={eager}
             />
           ))}
         </div>
@@ -94,10 +129,11 @@ function ProjectSection({project, onNavigate}: {project: Project; onNavigate?: (
               title={title}
               isPrimary={index === 0}
               variant="mobile"
+              eager={eager}
             />
           ))}
         </div>
-      </div>
+      </Link>
     </section>
   )
 }
@@ -107,11 +143,13 @@ function ProjectImage({
   title,
   isPrimary,
   variant,
+  eager,
 }: {
   img: PositionedImage
   title: string
   isPrimary: boolean
   variant: 'canvas' | 'mobile'
+  eager: boolean
 }) {
   const [loaded, setLoaded] = useState(false)
 
@@ -140,17 +178,31 @@ function ProjectImage({
         }
       : undefined
 
-  const imgWidth = variant === 'canvas' ? 1200 : 800
   const imgClassName = `${styles.image} ${loaded ? styles.imageLoaded : ''}`
   const imgStyle = aspectRatio ? {aspectRatio} : undefined
+
+  // Serve a size that matches how wide the image is drawn: on the canvas
+  // that's its width % of the viewport; in the mobile stack it's near full width.
+  const widths = [400, 800, 1200, 1600, 2000]
+  const imgProps = {
+    src: urlFor(img.image).width(variant === 'canvas' ? 1200 : 800).auto('format').url(),
+    srcSet: widths
+      .map((w) => `${urlFor(img.image).width(w).auto('format').url()} ${w}w`)
+      .join(', '),
+    sizes: variant === 'canvas' ? `${Math.ceil(img.width)}vw` : '95vw',
+    width: dims?.width,
+    height: dims?.height,
+    loading: eager ? ('eager' as const) : ('lazy' as const),
+    decoding: 'async' as const,
+  }
 
   if (variant === 'canvas') {
     return (
       <div className={styles.imageWrapper} style={wrapperStyle}>
         <img
           ref={handleRef}
-          src={urlFor(img.image).width(imgWidth).auto('format').url()}
-          alt={img.alt ?? title}
+          {...imgProps}
+          alt={img.alt ?? ''}
           className={imgClassName}
           onLoad={handleLoad}
           style={imgStyle}
@@ -169,8 +221,8 @@ function ProjectImage({
     <div>
       <img
         ref={handleRef}
-        src={urlFor(img.image).width(imgWidth).auto('format').url()}
-        alt={img.alt ?? title}
+        {...imgProps}
+        alt={img.alt ?? ''}
         className={imgClassName}
         onLoad={handleLoad}
         style={imgStyle}

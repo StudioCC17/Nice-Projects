@@ -52,8 +52,8 @@
 
 .projectTitle {
   display: block;
-  font-family: var(--mono-font);
-  font-size: var(--body-font-size-mono);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
   color: var(--color-red);
   padding-top: 5px;
 }

@@ -15,7 +15,8 @@ import type {PortableTextComponents} from '@portabletext/react'
 export const portableTextComponents: PortableTextComponents = {
   marks: {
     link: ({value, children}) => {
-      const href = value?.href ?? ''
+      // Trim: stray spaces pasted into the URL field break mailto: links.
+      const href = (value?.href ?? '').trim()
       const isExternal = /^https?:\/\//i.test(href)
 
       return (

@@ -113,8 +113,6 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const {title, gallery, description, photographer, press} = project
   const slides = gallery ?? []
 
-  console.log('[Gallery render]', {slug: project.slug, slidesLength: gallery?.length})
-
   const [currentSlide, setCurrentSlide] = useState(0)
   const [visibleSlide, setVisibleSlide] = useState(0)
   const [showDescription, setShowDescription] = useState(false)
@@ -155,7 +153,6 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   const fadeImagesIn = useCallback(
   (slideIndex: number) => {
-    console.log('[fadeImagesIn called]', slideIndex)
     const imageCount = slideViews[slideIndex]?.images?.length ?? 0
       setVisibleImages(new Set())
       setVisibleSlide(slideIndex)
@@ -196,7 +193,6 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   const transitionToSlide = useCallback(
   (nextSlideIndex: number) => {
-    console.log('[transitionToSlide called]', nextSlideIndex)
     if (isTransitioning) return
     setIsTransitioning(true)
       clearTimeouts()
@@ -289,6 +285,8 @@ const goToPrev = useCallback(() => {
         if (e.key === 'Escape') setShowInfoOverlay(false)
         return
       }
+      // Space on a focused button should press that button, not advance.
+      if (e.key === ' ' && (e.target as HTMLElement).closest('button, a')) return
       if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault()
         goToNext()
@@ -323,22 +321,6 @@ const goToPrev = useCallback(() => {
     })
   }, [currentSlide, totalViews, slideViews])
 
-  const handleGalleryClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (showInfoOverlay) return
-      const rect = e.currentTarget.getBoundingClientRect()
-      const clickX = e.clientX - rect.left
-      const halfWidth = rect.width / 2
-
-      if (clickX < halfWidth) {
-        goToPrev()
-      } else {
-        goToNext()
-      }
-    },
-    [goToNext, goToPrev, showInfoOverlay],
-  )
-
   if (totalViews === 0) {
     return (
       <div className={styles.empty}>
@@ -353,7 +335,7 @@ const goToPrev = useCallback(() => {
   const topBarHidden = !isMobile && currentSlide === 0
 
   return (
-    <div className={`${styles.gallery} ${isExiting ? styles.galleryExiting : ''}`}>
+    <div className={`site ${styles.gallery} ${isExiting ? styles.galleryExiting : ''}`}>
       {/* ── Top Bar ─────────────────────────────────────────── */}
       <header className={`${styles.topBar} ${topBarHidden ? styles.hiddenFade : ''} ${isMobile && !showNav ? styles.hiddenFade : ''}`}>
         <div className={styles.topBarTitle}>
@@ -368,12 +350,25 @@ const goToPrev = useCallback(() => {
       </header>
 
       {/* ── Slide Area ──────────────────────────────────────── */}
-      <div className={styles.slideArea} onClick={handleGalleryClick}>
+      <div className={styles.slideArea}>
         <div className={`${styles.titleSplash} ${showTitle ? styles.titleVisible : styles.titleHidden}`}>
           <h3 className={styles.titleSplashText}>{title}</h3>
         </div>
 
-        <div className={`${styles.cursorZone} ${styles.cursorLeft}`} /><div className={`${styles.cursorZone} ${styles.cursorRight}`} />
+        <button
+          type="button"
+          aria-label="Previous image"
+          data-cursor="arrow"
+          className={`${styles.cursorZone} ${styles.cursorLeft}`}
+          onClick={goToPrev}
+        />
+        <button
+          type="button"
+          aria-label="Next image"
+          data-cursor="arrow"
+          className={`${styles.cursorZone} ${styles.cursorRight}`}
+          onClick={goToNext}
+        />
 
         {activeSlide && (
           <>
@@ -446,14 +441,14 @@ const goToPrev = useCallback(() => {
           </div>
         )}
 
-        <div className={styles.slideCounter}>
+        <div className={styles.slideCounter} aria-live="polite" aria-atomic="true">
           {currentSlide + 1}/{totalViews}
         </div>
       </footer>
 
       {/* ── Info Overlay ────────────────────────────────────── */}
       {showInfoOverlay && (
-        <div className={styles.infoOverlay}>
+        <div className={styles.infoOverlay} role="dialog" aria-modal="true" aria-label={`About ${title}`}>
           <div className={styles.infoOverlayHeader}>
             <span className={styles.infoOverlayTitle}>{title}</span>
             <button onClick={() => setShowInfoOverlay(false)} className={styles.infoOverlayClose}>Close</button>

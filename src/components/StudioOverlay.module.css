@@ -3,30 +3,6 @@
    ───────────────────────────────────────────────────────────── */
 
 
-
-   :root {
-
-  --header-1-font: 'nicedisplaynext', Helvetica, Arial, sans-serif;
-  --header-2-font: 'merivaextended', Helvetica, Arial, sans-serif;
-  --body-font: 'merivaregular', Helvetica, Arial, sans-serif;
-  --mono-font: 'merivamono', Helvetica, Arial, sans-serif;
-  
-  --header-1-size: 13vw;
-  --header-2-size: 21px;
-  --header-3-size: 6.75vw;
-  --body-font-size-1: 21px;
-  --body-font-size-2: 18px;
-  --body-font-size-mono: 15px;
-
-  --line-global: 20px;
-  --gutter-global: calc(var(--line-global) * 2);
-
-  --taupe: #EFEDE7;
-  --red: #E21D2F;
-  --black: #0C0C0C;
-}
-
-
 .overlay {
   padding: 0 var(--page-padding);
   padding-top: 15vh;
