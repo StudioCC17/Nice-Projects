@@ -59,8 +59,18 @@ const GALLERY_ASPECTS = [
   {label: '3:2', value: '3 / 2', hint: 'Smaller laptop window'},
 ]
 
-// Remembered across slides for the rest of the editing session.
-const lastGalleryAspect = {value: GALLERY_ASPECTS[0].value}
+// The chosen shape is remembered across slides in this browser.
+const ASPECT_STORAGE_KEY = 'nice-projects:gallery-preview-aspect'
+
+function readStoredAspect(): string {
+  try {
+    const stored = localStorage.getItem(ASPECT_STORAGE_KEY)
+    if (stored && GALLERY_ASPECTS.some((a) => a.value === stored)) return stored
+  } catch {
+    // Storage unavailable (private mode etc.) — use the default.
+  }
+  return GALLERY_ASPECTS[0].value
+}
 
 // ─────────────────────────────────────────────────────────────
 // Slider Control
@@ -399,8 +409,8 @@ function CanvasEditor({
   const containerRef = useRef<HTMLDivElement>(null)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [showRawFields, setShowRawFields] = useState(false)
-  const [aspect, setAspect] = useState(
-    variant === 'gallery' ? lastGalleryAspect.value : '16 / 10',
+  const [aspect, setAspect] = useState(() =>
+    variant === 'gallery' ? readStoredAspect() : '16 / 10',
   )
 
   // Set up image URL builder (memoised to avoid rebuilding on every render)
@@ -476,7 +486,11 @@ function CanvasEditor({
   )
 
   const handleAspectChange = (next: string) => {
-    lastGalleryAspect.value = next
+    try {
+      localStorage.setItem(ASPECT_STORAGE_KEY, next)
+    } catch {
+      // Not critical — the choice just won't be remembered.
+    }
     setAspect(next)
   }
 
