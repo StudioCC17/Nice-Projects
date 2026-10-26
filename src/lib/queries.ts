@@ -1,12 +1,13 @@
 import {defineQuery} from 'next-sanity'
 
 export const HOMEPAGE_QUERY = defineQuery(`
-  *[_type == "project"] | order(orderRank) {
+  *[_type == "project" && defined(slug.current)] | order(orderRank) {
     _id,
     title,
     "slug": slug.current,
     featuredImages {
       primaryImage,
+      primaryImageKey,
       images[] {
         _key,
         image {
@@ -32,6 +33,11 @@ export const PROJECT_QUERY = defineQuery(`
     title,
     "slug": slug.current,
     description,
+    "seoDescription": pt::text(description),
+    "ogImage": coalesce(
+      gallery[0].images[0].image.asset->url,
+      featuredImages.images[0].image.asset->url
+    ),
     photographer,
     press[] {
       _key,
@@ -57,6 +63,14 @@ export const PROJECT_QUERY = defineQuery(`
         zIndex
       }
     }
+  }
+`)
+
+// Lightweight ordered list used for "Next Project" navigation.
+export const PROJECT_NAV_QUERY = defineQuery(`
+  *[_type == "project" && defined(slug.current)] | order(orderRank) {
+    title,
+    "slug": slug.current
   }
 `)
 

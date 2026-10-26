@@ -5,10 +5,30 @@ import {SanityLive} from '@/lib/sanity'
 
 import '@/app/globals.css'
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'http://localhost:3000')
+
+const description =
+  'Nice Projects create welcoming, enjoyable, inspiring homes, workplaces, retail and hospitality spaces.'
+
 export const metadata: Metadata = {
-  title: 'Nice Projects',
-  description:
-    'Nice Projects create welcoming, enjoyable, inspiring homes, workplaces, retail and hospitality spaces.',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'Nice Projects',
+    template: '%s — Nice Projects',
+  },
+  description,
+  openGraph: {
+    siteName: 'Nice Projects',
+    type: 'website',
+    description,
+  },
+  twitter: {
+    card: 'summary_large_image',
+  },
 }
 
 export default async function RootLayout({children}: {children: React.ReactNode}) {
