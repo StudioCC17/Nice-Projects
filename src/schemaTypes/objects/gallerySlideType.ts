@@ -1,7 +1,7 @@
 import {ImagesIcon} from '@sanity/icons'
 import {defineArrayMember, defineField, defineType} from 'sanity'
 
-import {CanvasGalleryInput} from './CanvasGalleryInput'
+import {CanvasGalleryInput} from './CanvasInput'
 
 /**
  * gallerySlideType

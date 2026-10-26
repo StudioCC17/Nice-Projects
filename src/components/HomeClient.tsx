@@ -45,6 +45,9 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
 
     sessionStorage.removeItem('scrollPosition')
     pendingScroll.current = parseInt(saved, 10)
+    // Deliberate: sessionStorage can't be read during render without a
+    // server/client mismatch, so state is corrected here, before first paint.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReturning(true)
     setSplashActive(false)
     setIsReturningFade(true)

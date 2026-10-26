@@ -28,6 +28,8 @@ export const positionedImageType = defineType({
       title: 'Alt Text',
       type: 'string',
       description: 'Accessible description of the image for screen readers and SEO.',
+      validation: (rule) =>
+        rule.required().warning('Add a short description so screen readers and search engines can describe this image.'),
     }),
     defineField({
       name: 'x',

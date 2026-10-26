@@ -1,26 +1,22 @@
 /**
- * CanvasGalleryInput
+ * CanvasInput
  *
- * Custom input component for the `gallerySlide` object type.
- * Replaces the default array UI with a visual canvas where
- * editors can drag and resize images into position.
+ * Custom input components for the canvas-positioned image types:
  *
- * Step 2: Resize handles + controls panel
- * - Drag to reposition images on the canvas
- * - Resize handle on bottom-right corner to adjust width
- * - Controls panel for fine-tuning x, y, width, zIndex via sliders
- * - Default Sanity fields collapsed into a toggleable section
+ *  - CanvasGalleryInput  → `gallerySlide`
+ *  - CanvasFeaturedInput → `featuredImages` (adds a primary image selector:
+ *    the image the project title anchors beneath on the homepage)
+ *
+ * Both share one editor: drag to reposition, drag the corner handle to
+ * resize, fine-tune with sliders. The default Sanity fields (for adding and
+ * removing images) are collapsed into a toggleable section.
  *
  * @see https://www.sanity.io/docs/studio/form-components
  */
 import {useCallback, useMemo, useRef, useState} from 'react'
-import {Box, Button, Card, Flex, Grid, Stack, Text} from '@sanity/ui'
-import {EyeOpenIcon, EyeClosedIcon} from '@sanity/icons'
-import {
-  type ObjectInputProps,
-  set,
-  useClient,
-} from 'sanity'
+import {Box, Button, Card, Flex, Grid, Stack, Text, Tooltip} from '@sanity/ui'
+import {EyeOpenIcon, EyeClosedIcon, PinIcon} from '@sanity/icons'
+import {type ObjectInputProps, set, useClient} from 'sanity'
 import imageUrlBuilder from '@sanity/image-url'
 
 // ─────────────────────────────────────────────────────────────
@@ -43,10 +39,28 @@ interface PositionedImage {
   zIndex: number
 }
 
-interface GallerySlideValue {
-  _type: 'gallerySlide'
+interface CanvasValue {
+  _type: 'gallerySlide' | 'featuredImages'
   images?: PositionedImage[]
+  primaryImage?: number
+  primaryImageKey?: string
 }
+
+// ─────────────────────────────────────────────────────────────
+// Preview shapes
+// ─────────────────────────────────────────────────────────────
+
+// The homepage canvas is fixed at 16:10, but a gallery slide fills the
+// visitor's whole browser window, so its shape depends on their screen.
+// Editors can switch between common shapes to check nothing gets cropped.
+const GALLERY_ASPECTS = [
+  {label: '16:10', value: '16 / 10', hint: 'Laptop'},
+  {label: '16:9', value: '16 / 9', hint: 'Desktop monitor'},
+  {label: '3:2', value: '3 / 2', hint: 'Smaller laptop window'},
+]
+
+// Remembered across slides for the rest of the editing session.
+const lastGalleryAspect = {value: GALLERY_ASPECTS[0].value}
 
 // ─────────────────────────────────────────────────────────────
 // Slider Control
@@ -93,13 +107,14 @@ function SliderControl({label, value, min, max, step, suffix = '%', onChange}: S
 }
 
 // ─────────────────────────────────────────────────────────────
-// Draggable Image (with resize handle)
+// Draggable Image (with resize handle + optional primary badge)
 // ─────────────────────────────────────────────────────────────
 
 interface DraggableImageProps {
   image: PositionedImage
   imageUrl: string | null
   isSelected: boolean
+  isPrimary: boolean
   onSelect: (key: string) => void
   onPositionChange: (key: string, x: number, y: number) => void
   onWidthChange: (key: string, width: number) => void
@@ -110,6 +125,7 @@ function DraggableImage({
   image,
   imageUrl,
   isSelected,
+  isPrimary,
   onSelect,
   onPositionChange,
   onWidthChange,
@@ -195,7 +211,11 @@ function DraggableImage({
         width: `${image.width ?? 40}%`,
         zIndex: image.zIndex ?? 1,
         cursor: isDragging ? 'grabbing' : 'grab',
-        outline: isSelected ? '2px solid #2276fc' : 'none',
+        outline: isSelected
+          ? '2px solid #2276fc'
+          : isPrimary
+            ? '2px solid #43a047'
+            : 'none',
         outlineOffset: '3px',
         borderRadius: '2px',
         transition: isDragging || isResizing ? 'none' : 'outline 0.15s ease',
@@ -235,6 +255,27 @@ function DraggableImage({
         </Card>
       )}
 
+      {/* Primary badge */}
+      {isPrimary && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 6,
+            left: 6,
+            background: '#43a047',
+            color: '#fff',
+            fontSize: 10,
+            fontWeight: 600,
+            padding: '2px 6px',
+            borderRadius: '3px',
+            pointerEvents: 'none',
+            letterSpacing: '0.03em',
+          }}
+        >
+          TITLE
+        </div>
+      )}
+
       {/* Resize handle — only visible when selected */}
       {isSelected && (
         <div
@@ -266,15 +307,46 @@ interface ControlsPanelProps {
   image: PositionedImage
   imageIndex: number
   onChange: (path: (string | number)[], value: number) => void
+  // Only passed for featured images
+  primary?: {
+    isPrimary: boolean
+    onSetPrimary: () => void
+  }
 }
 
-function ControlsPanel({image, imageIndex, onChange}: ControlsPanelProps) {
+function ControlsPanel({image, imageIndex, onChange, primary}: ControlsPanelProps) {
   return (
     <Card padding={3} radius={2} border tone="default">
       <Stack space={4}>
-        <Text size={1} weight="semibold">
-          Position & Scale
-        </Text>
+        <Flex align="center" justify="space-between">
+          <Text size={1} weight="semibold">
+            Position & Scale
+          </Text>
+          {primary && (
+            <Tooltip
+              content={
+                <Box padding={2}>
+                  <Text size={1}>
+                    {primary.isPrimary
+                      ? 'This is where the project title will appear'
+                      : 'Set this image as the title anchor'}
+                  </Text>
+                </Box>
+              }
+              placement="top"
+            >
+              <Button
+                mode={primary.isPrimary ? 'default' : 'ghost'}
+                tone={primary.isPrimary ? 'positive' : 'default'}
+                onClick={primary.onSetPrimary}
+                padding={2}
+                fontSize={1}
+                icon={PinIcon}
+                text={primary.isPrimary ? 'Primary' : 'Set as primary'}
+              />
+            </Tooltip>
+          )}
+        </Flex>
         <Grid columns={2} gap={4}>
           <SliderControl
             label="X Position"
@@ -316,20 +388,34 @@ function ControlsPanel({image, imageIndex, onChange}: ControlsPanelProps) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Canvas Gallery Input (main component)
+// Canvas Editor (shared)
 // ─────────────────────────────────────────────────────────────
 
-export function CanvasGalleryInput(props: ObjectInputProps<GallerySlideValue>) {
+function CanvasEditor({
+  variant,
+  ...props
+}: ObjectInputProps<CanvasValue> & {variant: 'gallery' | 'featured'}) {
   const {value, onChange, renderDefault} = props
   const containerRef = useRef<HTMLDivElement>(null)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [showRawFields, setShowRawFields] = useState(false)
+  const [aspect, setAspect] = useState(
+    variant === 'gallery' ? lastGalleryAspect.value : '16 / 10',
+  )
 
   // Set up image URL builder (memoised to avoid rebuilding on every render)
   const client = useClient({apiVersion: '2024-01-01'})
   const builder = useMemo(() => imageUrlBuilder(client), [client])
 
   const images = value?.images ?? []
+  const isFeatured = variant === 'featured'
+
+  // Primary image: by key (survives reordering), falling back to the older
+  // index field for documents saved before the key existed.
+  const keyIndex = value?.primaryImageKey
+    ? images.findIndex((img) => img._key === value.primaryImageKey)
+    : -1
+  const primaryIndex = keyIndex !== -1 ? keyIndex : (value?.primaryImage ?? 0)
 
   // Find selected image and its index
   const selectedImage = selectedKey ? images.find((img) => img._key === selectedKey) : null
@@ -380,18 +466,53 @@ export function CanvasGalleryInput(props: ObjectInputProps<GallerySlideValue>) {
     [onChange],
   )
 
-  // Deselect when clicking canvas background
-  const handleCanvasClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.target === containerRef.current) {
-        setSelectedKey(null)
-      }
+  // Writes both fields: the key is what the site reads, the index keeps
+  // older deployments of the site working until they're replaced.
+  const handleSetPrimary = useCallback(
+    (index: number) => {
+      onChange([set(images[index]._key, ['primaryImageKey']), set(index, ['primaryImage'])])
     },
-    [],
+    [images, onChange],
   )
+
+  const handleAspectChange = (next: string) => {
+    lastGalleryAspect.value = next
+    setAspect(next)
+  }
+
+  // Deselect when clicking canvas background
+  const handleCanvasClick = useCallback((e: React.MouseEvent) => {
+    if (e.target === containerRef.current) {
+      setSelectedKey(null)
+    }
+  }, [])
 
   return (
     <Stack space={4}>
+      {/* Screen shape preview (gallery slides only) */}
+      {variant === 'gallery' && (
+        <Flex align="center" gap={2} wrap="wrap">
+          <Text size={1} muted>
+            Preview as
+          </Text>
+          {GALLERY_ASPECTS.map((option) => (
+            <Button
+              key={option.value}
+              mode={aspect === option.value ? 'default' : 'ghost'}
+              tone={aspect === option.value ? 'primary' : 'default'}
+              padding={2}
+              fontSize={1}
+              text={option.label}
+              title={option.hint}
+              onClick={() => handleAspectChange(option.value)}
+            />
+          ))}
+          <Text size={0} muted>
+            Anything outside the frame is cut off on that screen shape.
+          </Text>
+        </Flex>
+      )}
+
       {/* Canvas area */}
       <Card border radius={2} overflow="hidden">
         <div
@@ -400,28 +521,25 @@ export function CanvasGalleryInput(props: ObjectInputProps<GallerySlideValue>) {
           style={{
             position: 'relative',
             width: '100%',
-            aspectRatio: '16 / 10',
+            aspectRatio: aspect,
             background: '#f3f0ec',
             cursor: 'default',
           }}
         >
           {images.length === 0 && (
-            <Flex
-              align="center"
-              justify="center"
-              style={{position: 'absolute', inset: 0}}
-            >
+            <Flex align="center" justify="center" style={{position: 'absolute', inset: 0}}>
               <Text size={1} muted>
                 Add images using the controls below, then drag to position them.
               </Text>
             </Flex>
           )}
-          {images.map((img) => (
+          {images.map((img, index) => (
             <DraggableImage
               key={img._key}
               image={img}
               imageUrl={getImageUrl(img)}
               isSelected={selectedKey === img._key}
+              isPrimary={isFeatured && index === primaryIndex}
               onSelect={setSelectedKey}
               onPositionChange={handlePositionChange}
               onWidthChange={handleWidthChange}
@@ -437,13 +555,22 @@ export function CanvasGalleryInput(props: ObjectInputProps<GallerySlideValue>) {
           image={selectedImage}
           imageIndex={selectedIndex}
           onChange={handleSliderChange}
+          primary={
+            isFeatured
+              ? {
+                  isPrimary: selectedIndex === primaryIndex,
+                  onSetPrimary: () => handleSetPrimary(selectedIndex),
+                }
+              : undefined
+          }
         />
       )}
 
-      {/* Image count */}
+      {/* Image count (+ primary indicator) */}
       <Flex align="center" justify="space-between">
         <Text size={1} muted>
           {images.length}/3 images
+          {isFeatured && images.length > 0 && ` · Primary: image ${primaryIndex + 1}`}
         </Text>
         {selectedKey && (
           <Text size={0} muted>
@@ -472,12 +599,20 @@ export function CanvasGalleryInput(props: ObjectInputProps<GallerySlideValue>) {
             )}
           </Flex>
         </Button>
-        {showRawFields && (
-          <Box padding={3}>
-            {renderDefault(props)}
-          </Box>
-        )}
+        {showRawFields && <Box padding={3}>{renderDefault(props)}</Box>}
       </Card>
     </Stack>
   )
+}
+
+// ─────────────────────────────────────────────────────────────
+// Exports
+// ─────────────────────────────────────────────────────────────
+
+export function CanvasGalleryInput(props: ObjectInputProps<CanvasValue>) {
+  return <CanvasEditor {...props} variant="gallery" />
+}
+
+export function CanvasFeaturedInput(props: ObjectInputProps<CanvasValue>) {
+  return <CanvasEditor {...props} variant="featured" />
 }

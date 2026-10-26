@@ -1,7 +1,7 @@
 import {StarIcon} from '@sanity/icons'
 import {defineArrayMember, defineField, defineType} from 'sanity'
 
-import {CanvasFeaturedInput} from './CanvasFeaturedInput'
+import {CanvasFeaturedInput} from './CanvasInput'
 
 /**
  * featuredImagesType
@@ -14,6 +14,10 @@ import {CanvasFeaturedInput} from './CanvasFeaturedInput'
  * Uses CanvasFeaturedInput as a custom input component which
  * adds a "Set as primary" button to the controls panel and
  * a green "TITLE" badge on the primary image in the canvas.
+ *
+ * The primary image is stored by key (`primaryImageKey`) so it stays
+ * attached to the same image when images are reordered. `primaryImage`
+ * (an index) is kept in sync for older deployments of the site.
  */
 export const featuredImagesType = defineType({
   name: 'featuredImages',
@@ -30,12 +34,19 @@ export const featuredImagesType = defineType({
       description: '1–3 images for the homepage layout, freely positioned on the canvas.',
     }),
     defineField({
+      name: 'primaryImageKey',
+      title: 'Primary Image',
+      type: 'string',
+      description: 'Set with the "Set as primary" button on the canvas.',
+      hidden: true,
+    }),
+    defineField({
       name: 'primaryImage',
-      title: 'Primary Image Index',
+      title: 'Primary Image Index (legacy)',
       type: 'number',
-      description:
-        'Which image (0-indexed) the project title should appear beneath. 0 = first image, 1 = second, 2 = third.',
+      description: 'Kept in sync with the primary image above for older versions of the site.',
       initialValue: 0,
+      hidden: true,
       validation: (rule) => rule.min(0).max(2).integer(),
     }),
   ],
