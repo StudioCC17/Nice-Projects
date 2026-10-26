@@ -26,7 +26,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
   const [isReturningFade, setIsReturningFade] = useState(false)
 
   const scrollBeforeStudio = useRef(0)
-  const pendingScroll = useRef<number | null>(null)
+  const pendingScroll = useRef<{slug: string; top: number} | null>(null)
 
   const logoUrl = settings?.logo?.asset?.url
   const logoMobileUrl = settings?.logoMobile?.asset?.url
@@ -44,7 +44,11 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     if (saved === null) return
 
     sessionStorage.removeItem('scrollPosition')
-    pendingScroll.current = parseInt(saved, 10)
+    try {
+      pendingScroll.current = JSON.parse(saved)
+    } catch {
+      pendingScroll.current = null
+    }
     // Deliberate: sessionStorage can't be read during render without a
     // server/client mismatch, so state is corrected here, before first paint.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -53,11 +57,18 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     setIsReturningFade(true)
   }, [])
 
-  // Restore scroll once the splash has been removed from the layout.
+  // Once the splash has been removed from the layout, scroll so the project
+  // that was clicked sits where it was on screen.
   useLayoutEffect(() => {
-    if (!returning || pendingScroll.current === null) return
-    window.scrollTo(0, pendingScroll.current)
+    const pending = pendingScroll.current
+    if (!returning || !pending?.slug) return
     pendingScroll.current = null
+    const section = document.querySelector<HTMLElement>(
+      `[data-project="${CSS.escape(pending.slug)}"]`,
+    )
+    if (section) {
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - pending.top)
+    }
   }, [returning])
 
   useEffect(() => {

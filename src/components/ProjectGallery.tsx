@@ -215,7 +215,9 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       if (isExiting) return
       setIsExiting(true)
       setTimeout(() => {
-        router.push(destination)
+        // Going home: the homepage restores its own scroll position, so stop
+        // Next.js from jumping to the top first.
+        router.push(destination, destination === '/' ? {scroll: false} : undefined)
       }, 300)
     },
     [isExiting, router],

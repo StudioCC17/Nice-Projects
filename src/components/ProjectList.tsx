@@ -98,7 +98,12 @@ function ProjectSection({
     // Let cmd/ctrl/shift/middle-click open a new tab or window as normal.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     e.preventDefault()
-    sessionStorage.setItem('scrollPosition', String(window.scrollY))
+    // Remember which project was clicked and where it sat on screen, so the
+    // homepage can put it back in the same spot (the splash isn't shown on
+    // return, so a raw scrollY would be off by its height).
+    const section = e.currentTarget.closest('section')
+    const top = section ? section.getBoundingClientRect().top : 0
+    sessionStorage.setItem('scrollPosition', JSON.stringify({slug, top}))
     onNavigate?.()
     setTimeout(() => {
       router.push(href)
@@ -106,7 +111,7 @@ function ProjectSection({
   }
 
   return (
-    <section className={styles.project}>
+    <section className={styles.project} data-project={slug}>
       <Link href={href} className={styles.projectLink} onClick={handleClick} aria-label={title}>
         <div className={styles.canvas}>
           {featuredImages.images.map((img, index) => (
