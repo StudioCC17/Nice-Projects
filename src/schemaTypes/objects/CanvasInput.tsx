@@ -402,9 +402,12 @@ function ControlsPanel({image, imageIndex, onChange, primary}: ControlsPanelProp
 // ─────────────────────────────────────────────────────────────
 
 function CanvasEditor({
+  props,
   variant,
-  ...props
-}: ObjectInputProps<CanvasValue> & {variant: 'gallery' | 'featured'}) {
+}: {
+  props: ObjectInputProps<CanvasValue>
+  variant: 'gallery' | 'featured'
+}) {
   const {value, onChange, renderDefault} = props
   const containerRef = useRef<HTMLDivElement>(null)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -624,9 +627,9 @@ function CanvasEditor({
 // ─────────────────────────────────────────────────────────────
 
 export function CanvasGalleryInput(props: ObjectInputProps<CanvasValue>) {
-  return <CanvasEditor {...props} variant="gallery" />
+  return <CanvasEditor props={props} variant="gallery" />
 }
 
 export function CanvasFeaturedInput(props: ObjectInputProps<CanvasValue>) {
-  return <CanvasEditor {...props} variant="featured" />
+  return <CanvasEditor props={props} variant="featured" />
 }
