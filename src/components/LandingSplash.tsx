@@ -49,52 +49,69 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   // Picked on the client only, so the server render and hydration agree.
   useEffect(() => {
     if (!images?.length) return
-    const image = images[Math.floor(Math.random() * images.length)]
+    let timer: ReturnType<typeof setTimeout> | undefined
 
-    const W = window.innerWidth
-    const H = window.innerHeight
-    const mobile = W <= 1024
-    const dims = image.asset.metadata?.dimensions
-    const aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+    const place = () => {
+      const W = window.innerWidth
+      const H = window.innerHeight
+      // A window with no size yet (opening, or not on screen) can't be laid out.
+      if (!W || !H) return false
+      const image = images[Math.floor(Math.random() * images.length)]
+      const mobile = W <= 1024
+      const dims = image.asset.metadata?.dimensions
+      const aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
 
-    const padX = 0.03 * W
-    const padY = 0.05 * H
+      const padX = 0.03 * W
+      const padY = 0.05 * H
 
-    // Size by share of the screen's area, from one of three bands chosen
-    // evenly, so a visit can land small, medium or large whatever the
-    // image's shape.
-    const bands = mobile
-      ? [[0.18, 0.25], [0.25, 0.35], [0.35, 0.5]]
-      : [[0.08, 0.12], [0.12, 0.2], [0.2, 0.35]]
-    const [lo, hi] = bands[Math.floor(Math.random() * bands.length)]
-    let w = Math.sqrt(randomBetween(lo, hi) * W * H * aspect)
-    // Never larger than fits inside the margins.
-    w = Math.min(w, W - padX * 2, (H - padY * 2) * aspect)
-    const h = w / aspect
+      // Size by share of the screen's area, from one of three bands chosen
+      // evenly, so a visit can land small, medium or large whatever the
+      // image's shape.
+      const bands = mobile
+        ? [[0.18, 0.25], [0.25, 0.35], [0.35, 0.5]]
+        : [[0.08, 0.12], [0.12, 0.2], [0.2, 0.35]]
+      const [lo, hi] = bands[Math.floor(Math.random() * bands.length)]
+      let w = Math.sqrt(randomBetween(lo, hi) * W * H * aspect)
+      // Never larger than fits inside the margins.
+      w = Math.min(w, W - padX * 2, (H - padY * 2) * aspect)
+      const h = w / aspect
 
-    // Anywhere it fits, but not too close to where the last visit put it.
-    let last: {x: number; y: number} | null = null
-    try {
-      last = JSON.parse(localStorage.getItem('splashSpot') || 'null')
-    } catch {}
-    let left = 0
-    let top = 0
-    for (let tries = 0; tries < 8; tries++) {
-      left = randomBetween(padX, Math.max(padX, W - w - padX))
-      top = randomBetween(padY, Math.max(padY, H - h - padY))
-      const x = (left + w / 2) / W
-      const y = (top + h / 2) / H
-      if (!last || Math.hypot(x - last.x, y - last.y) > 0.25) break
+      // Anywhere it fits, but not too close to where the last visit put it.
+      let last: {x: number; y: number} | null = null
+      try {
+        const saved = JSON.parse(localStorage.getItem('splashSpot') || 'null')
+        if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) last = saved
+      } catch {}
+      let left = 0
+      let top = 0
+      for (let tries = 0; tries < 8; tries++) {
+        left = randomBetween(padX, Math.max(padX, W - w - padX))
+        top = randomBetween(padY, Math.max(padY, H - h - padY))
+        const x = (left + w / 2) / W
+        const y = (top + h / 2) / H
+        if (!last || Math.hypot(x - last.x, y - last.y) > 0.25) break
+      }
+      try {
+        localStorage.setItem('splashSpot', JSON.stringify({x: (left + w / 2) / W, y: (top + h / 2) / H}))
+      } catch {}
+
+      // Applied from a timer, not an animation frame: frames don't run in a
+      // background tab, which would leave the image out until it's shown.
+      timer = setTimeout(() =>
+        setSplash({image, width: (w / W) * 100, top: (top / H) * 100, left: (left / W) * 100}),
+      )
+      return true
     }
-    try {
-      localStorage.setItem('splashSpot', JSON.stringify({x: (left + w / 2) / W, y: (top + h / 2) / H}))
-    } catch {}
 
-    // Applied on the next frame (it's hidden until it fades in anyway).
-    const frame = requestAnimationFrame(() =>
-      setSplash({image, width: (w / W) * 100, top: (top / H) * 100, left: (left / W) * 100}),
-    )
-    return () => cancelAnimationFrame(frame)
+    if (place()) return () => clearTimeout(timer)
+    const onResize = () => {
+      if (place()) window.removeEventListener('resize', onResize)
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('resize', onResize)
+    }
   }, [images])
 
   // The logo starts large and centred, fades in, and shrinks to the top of
