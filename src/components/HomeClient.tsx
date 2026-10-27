@@ -140,8 +140,10 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
   )
 
   const handleNavigate = () => {
+    // Start from an inline opacity of 1, so the .navigating class (opacity 0)
+    // can't hide the page before the fade has run.
+    gsap.fromTo(workRef.current, {autoAlpha: 1}, {autoAlpha: 0, duration: 0.3})
     setIsNavigating(true)
-    gsap.to(workRef.current, {autoAlpha: 0, duration: 0.3})
   }
 
   const showHeader = !hasSplash || !splashActive
