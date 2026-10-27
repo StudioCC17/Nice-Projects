@@ -79,15 +79,16 @@
 
 /* ── Title Splash ───────────────────────────────────────────── */
 
-/* Desktop: across the top of the first slide (the top bar is hidden
-   there), clear of the description at the bottom. Centred on mobile. */
+/* Desktop: a little above the middle of the screen (centred in the top
+   76%). ProjectGallery.tsx raises it further on projects whose
+   description reaches higher. Centred on mobile. */
 .titleSplash {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: 22px;
+  padding-bottom: 24vh;
   z-index: 999999;
   pointer-events: none;
   opacity: 0;
@@ -356,8 +357,7 @@
   }
 
   .titleSplash {
-    align-items: center;
-    padding-top: 0;
+    padding-bottom: 0;
   }
 
   .titleSplashText {

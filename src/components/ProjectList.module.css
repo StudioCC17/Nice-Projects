@@ -9,8 +9,10 @@
 
 /* ── Project Section ────────────────────────────────────────── */
 
+/* The gap between rows: each row is trimmed to its images (trimRow in
+   ProjectList.tsx), so this is the actual space between them. */
 .project {
-  padding-bottom: 10vh;
+  padding-bottom: 9vh;
 }
 
 .project:first-child {
@@ -82,7 +84,7 @@
   }
 
   .project {
-    padding-bottom: 5vh;
+    padding-bottom: 4vh;
   }
 
   .project:first-child {

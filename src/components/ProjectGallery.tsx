@@ -1,6 +1,6 @@
 'use client'
 
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {gsap, useGSAP} from '@/lib/motion'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
@@ -77,9 +77,9 @@ interface SlideView {
 
 // GSAP timings, in seconds
 const FADE_OUT = 0.2 // description and UI
-const CROSSFADE_OUT = 0.6 // the slide being left
-const FADE_IN = 0.6 // each image of the arriving slide
-const FADE_STAGGER = 0.15
+const CROSSFADE_OUT = 0.5 // the slide being left, all its images together
+const FADE_IN = 0.4 // each image of the arriving slide...
+const FADE_STAGGER = 0.4 // ...one after another
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
 
@@ -96,16 +96,12 @@ const AUTHORED_ASPECT = 16 / 10
  * The frame is drawn exactly as in the Studio: the full window width, at
  * 16:10, centred vertically. Only if that would put an image closer than
  * the minimum gap to a window edge (e.g. on a wide 16:9 or ultrawide
- * screen), or into the project title on the first slide, is the whole
- * slide moved, and if moving isn't enough, scaled
+ * screen) is the whole slide moved, and if moving isn't enough, scaled
  * down, by just enough to clear the edge. Everything moves together, so
  * overlaps stay exactly as composed.
  */
-function placeFrame(images: PositionedImage[], winW: number, winH: number, reservedTop = 0) {
+function placeFrame(images: PositionedImage[], winW: number, winH: number) {
   const gap = Math.max(24, 0.025 * Math.min(winW, winH))
-  // Highest an image may sit: below the window edge, or below anything
-  // reserved at the top (the project title on the first slide).
-  const minTop = Math.max(gap, reservedTop + gap)
   const frameW = winW
   if (!images.length) return {x: 0, y: 0, scale: 1}
   const frameH = winW / AUTHORED_ASPECT
@@ -130,14 +126,14 @@ function placeFrame(images: PositionedImage[], winW: number, winH: number, reser
 
   const boxW = right - left
   const boxH = bottom - top
-  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - minTop - gap) / boxH)
+  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - 2 * gap) / boxH)
 
   // Scale about the centre of the images, then nudge back inside the gaps.
   const cx = (left + right) / 2
   const cy = (top + bottom) / 2
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
   const newLeft = clamp(cx - (boxW * scale) / 2, gap, winW - gap - boxW * scale)
-  const newTop = clamp(cy - (boxH * scale) / 2, minTop, winH - gap - boxH * scale)
+  const newTop = clamp(cy - (boxH * scale) / 2, gap, winH - gap - boxH * scale)
 
   // Transform for the frame (placed at the window's top-left, origin
   // top-left) that puts the images' box at newLeft/newTop.
@@ -275,14 +271,11 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const placeStage = useCallback(() => {
     const stage = activeSlide && layerFor(activeSlide.key, false)
     if (!stage) return
-    // The first slide also keeps clear of the big title across the top.
-    const title = titleRef.current?.querySelector('h3')
-    const reservedTop = currentSlide === 0 && title ? title.getBoundingClientRect().bottom : 0
     gsap.set(stage, {
-      ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight, reservedTop),
+      ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight),
       transformOrigin: '0 0',
     })
-  }, [activeSlide, currentSlide, layerFor])
+  }, [activeSlide, layerFor])
 
   useEffect(() => {
     window.addEventListener('resize', placeStage)
@@ -320,6 +313,31 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     return () => timers.forEach(clearTimeout)
   }, [mode, isMobile])
 
+  // Desktop: the title sits a little above the middle of the screen, but
+  // always above the description, which on some projects is tall.
+  const placeTitle = useCallback(() => {
+    const titleEl = titleRef.current
+    const desc = descRef.current?.getBoundingClientRect()
+    if (!titleEl) return
+    if (isMobile || !desc?.height) {
+      gsap.set(titleEl, {clearProps: 'paddingBottom'})
+      return
+    }
+    const gap = 24
+    gsap.set(titleEl, {
+      paddingBottom: Math.max(window.innerHeight * 0.24, window.innerHeight - desc.top + gap),
+    })
+  }, [isMobile])
+
+  useLayoutEffect(() => {
+    if (!mode) return
+    placeTitle()
+    // The description's height can change once the web fonts arrive.
+    document.fonts?.ready.then(placeTitle)
+    window.addEventListener('resize', placeTitle)
+    return () => window.removeEventListener('resize', placeTitle)
+  }, [mode, placeTitle])
+
   const topBarHidden = !isMobile && currentSlide === 0
   useFade(titleRef, showTitle && !!mode, 0.25)
   useFade(topBarRef, showNav && !topBarHidden)
@@ -330,8 +348,8 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   // Runs after each slide change has rendered (before paint). The slide
   // being left stays fully visible until the arriving slide's images have
   // decoded (so nothing appears half-drawn and the screen is never blank),
-  // then the two crossfade: the old one fades out as the new images fade
-  // in one after another.
+  // then the two crossfade: the old images fade out together as the new
+  // ones fade in one after another.
   useGSAP(
     (_, contextSafe) => {
       if (!mode || !activeSlide) return
@@ -402,6 +420,17 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     (destination: string) => {
       if (isExiting.current) return
       isExiting.current = true
+      if (destination === '/') {
+        // Return to this project on the homepage. Keep where its row sat on
+        // screen if the visitor clicked it there; otherwise (direct link,
+        // Next Project, a refresh) put its row near the top.
+        let top = window.innerHeight * 0.08
+        try {
+          const saved = JSON.parse(sessionStorage.getItem('scrollPosition') ?? 'null')
+          if (saved?.slug === project.slug && typeof saved.top === 'number') top = saved.top
+        } catch {}
+        sessionStorage.setItem('scrollPosition', JSON.stringify({slug: project.slug, top}))
+      }
       gsap.to(rootRef.current, {
         autoAlpha: 0,
         duration: UI_FADE,
@@ -411,7 +440,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
           router.push(destination, destination === '/' ? {scroll: false} : undefined),
       })
     },
-    [router],
+    [router, project.slug],
   )
 
   // ── Info overlay (mobile) ─────────────────────────────────

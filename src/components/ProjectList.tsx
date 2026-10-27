@@ -63,6 +63,41 @@ export function ProjectList({projects, onNavigate}: ProjectListProps) {
   )
 }
 
+const CANVAS_ASPECT = 16 / 10
+// Room for the project title under its image
+const TITLE_ALLOWANCE = '28px'
+
+/**
+ * Each row is drawn on a 16:10 canvas, but its images rarely fill it top to
+ * bottom (and some hang past it). The margins trim the row to exactly its
+ * images, plus the project title under the primary one, without moving any
+ * image, so every row sits the same distance from the next (set by the
+ * section padding).
+ */
+function trimRow(images: PositionedImage[], primaryIndex: number): React.CSSProperties {
+  // In % of the canvas width, which is what CSS margins are measured against
+  const pct = (canvasHeightPct: number) => (canvasHeightPct / CANVAS_ASPECT).toFixed(3) + '%'
+  let top = Infinity
+  let bottom = -Infinity
+  let primaryBottom = -Infinity
+  images.forEach((img, index) => {
+    const dims = img.image.asset.metadata?.dimensions
+    const imgAspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+    const imgBottom = img.y + (img.width * CANVAS_ASPECT) / imgAspect
+    top = Math.min(top, img.y)
+    if (index === primaryIndex) primaryBottom = imgBottom
+    else bottom = Math.max(bottom, imgBottom)
+  })
+  const lowest =
+    bottom === -Infinity
+      ? `${pct(primaryBottom)} + ${TITLE_ALLOWANCE}`
+      : `max(${pct(primaryBottom)} + ${TITLE_ALLOWANCE}, ${pct(bottom)})`
+  return {
+    marginTop: `${pct(-top)}`,
+    marginBottom: `calc(${lowest} - ${pct(100)})`,
+  }
+}
+
 /**
  * The image the project title sits beneath. Prefers the image's key (stable
  * when images are reordered in the Studio) and falls back to the older
@@ -114,7 +149,7 @@ function ProjectSection({
   return (
     <section className={styles.project} data-project={slug}>
       <Link href={href} className={styles.projectLink} onClick={handleClick} aria-label={title}>
-        <div className={styles.canvas}>
+        <div className={styles.canvas} style={trimRow(featuredImages.images, primaryIndex)}>
           {featuredImages.images.map((img, index) => (
             <ProjectImage
               key={img._key}
