@@ -64,8 +64,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
     // evenly, so a visit can land small, medium or large whatever the
     // image's shape.
     const bands = mobile
-      ? [[0.12, 0.2], [0.2, 0.32], [0.32, 0.5]]
-      : [[0.04, 0.09], [0.09, 0.18], [0.18, 0.35]]
+      ? [[0.18, 0.25], [0.25, 0.35], [0.35, 0.5]]
+      : [[0.08, 0.12], [0.12, 0.2], [0.2, 0.35]]
     const [lo, hi] = bands[Math.floor(Math.random() * bands.length)]
     let w = Math.sqrt(randomBetween(lo, hi) * W * H * aspect)
     // Never larger than fits inside the margins.
