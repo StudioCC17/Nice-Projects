@@ -111,7 +111,7 @@ const [randomLayout, setRandomLayout] = useState<{
 
   useGSAP(
     () => {
-      if (imageLoaded) gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 0.5})
+      if (imageLoaded) gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.2})
     },
     {dependencies: [imageLoaded]},
   )
