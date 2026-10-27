@@ -77,9 +77,9 @@ interface SlideView {
 
 // GSAP timings, in seconds
 const FADE_OUT = 0.2 // description and UI
-const CROSSFADE_OUT = 0.5 // the slide being left, all its images together
-const FADE_IN = 0.4 // each image of the arriving slide...
-const FADE_STAGGER = 0.4 // ...one after another
+const CROSSFADE_OUT = 0.4 // the slide being left, all its images together
+const FADE_IN = 0.3 // each image of the arriving slide...
+const FADE_STAGGER = 0.3 // ...one after another
 const FIRST_IMAGE_DELAY = 0.3 // lets the leaving view clear a little before the first image
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3

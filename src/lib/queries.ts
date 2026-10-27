@@ -1,7 +1,7 @@
 import {defineQuery} from 'next-sanity'
 
 export const HOMEPAGE_QUERY = defineQuery(`
-  *[_type == "project" && defined(slug.current)] | order(orderRank) {
+  *[_type == "project" && defined(slug.current) && count(gallery) > 0] | order(orderRank) {
     _id,
     title,
     "slug": slug.current,
@@ -68,7 +68,7 @@ export const PROJECT_QUERY = defineQuery(`
 
 // Lightweight ordered list used for "Next Project" navigation.
 export const PROJECT_NAV_QUERY = defineQuery(`
-  *[_type == "project" && defined(slug.current)] | order(orderRank) {
+  *[_type == "project" && defined(slug.current) && count(gallery) > 0] | order(orderRank) {
     title,
     "slug": slug.current
   }
