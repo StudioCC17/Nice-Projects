@@ -210,36 +210,4 @@ p {
   display: none;
 }
 
-.titleSplash {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999999;
-  pointer-events: none;
-  transition: opacity 0.25s ease-in-out;
-}
-
-.titleVisible {
-  opacity: 1;
-}
-
-.titleHidden {
-  opacity: 0;
-}
-
-
-.fadeOut {
-  animation: fadeOut 0.3s ease-in-out forwards;
-}
-
-@keyframes fadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
 

@@ -1,6 +1,7 @@
 'use client'
 
-import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
+import {gsap, useGSAP, EASE_OUT} from '@/lib/motion'
 import {Header} from '@/components/Header'
 import {LandingSplash} from '@/components/LandingSplash'
 import {ProjectList} from '@/components/ProjectList'
@@ -23,8 +24,10 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
   const [isStudioView, setIsStudioView] = useState(initialView === 'studio')
   const [isNavigating, setIsNavigating] = useState(false)
   const [splashActive, setSplashActive] = useState(initialView === 'work')
-  const [isReturningFade, setIsReturningFade] = useState(false)
 
+  const workRef = useRef<HTMLDivElement>(null)
+  const studioRef = useRef<HTMLDivElement>(null)
+  const isSwitching = useRef(false)
   const scrollBeforeStudio = useRef(0)
   const pendingScroll = useRef<{slug: string; top: number} | null>(null)
 
@@ -54,30 +57,28 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReturning(true)
     setSplashActive(false)
-    setIsReturningFade(true)
   }, [])
 
   // Once the splash has been removed from the layout, scroll so the project
-  // that was clicked sits where it was on screen.
-  useLayoutEffect(() => {
-    const pending = pendingScroll.current
-    if (!returning || !pending?.slug) return
-    pendingScroll.current = null
-    const section = document.querySelector<HTMLElement>(
-      `[data-project="${CSS.escape(pending.slug)}"]`,
-    )
-    if (section) {
-      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - pending.top)
-    }
-  }, [returning])
-
-  useEffect(() => {
-    if (!returning) return
-    // Wait one paint at opacity: 0, then flip to opacity: 1 so the transition fires
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setIsReturningFade(false))
-    })
-  }, [returning])
+  // that was clicked sits where it was on screen, then fade the page in.
+  // Both happen before the first paint, so there's no jump.
+  useGSAP(
+    () => {
+      if (!returning) return
+      const pending = pendingScroll.current
+      pendingScroll.current = null
+      if (pending?.slug) {
+        const section = document.querySelector<HTMLElement>(
+          `[data-project="${CSS.escape(pending.slug)}"]`,
+        )
+        if (section) {
+          window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - pending.top)
+        }
+      }
+      gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4})
+    },
+    {dependencies: [returning]},
+  )
 
   // Keep the address bar in step with the panel so the Studio view has a
   // shareable URL. replaceState avoids adding history entries.
@@ -86,19 +87,62 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     window.history.replaceState(null, '', studioView ? '/about' : '/')
   }
 
+  // Fade the current view out, then switch; the effect below brings the
+  // other view in.
   const handleToggleView = () => {
-    if (!isStudioView) {
-      scrollBeforeStudio.current = window.scrollY
-      window.scrollTo(0, 0)
-    }
-    setView(!isStudioView)
+    if (isSwitching.current) return
+    isSwitching.current = true
+    const leaving = isStudioView ? studioRef.current : workRef.current
+    gsap.to(leaving, {
+      autoAlpha: 0,
+      duration: 0.25,
+      onComplete: () => {
+        isSwitching.current = false
+        if (!isStudioView) {
+          scrollBeforeStudio.current = window.scrollY
+          window.scrollTo(0, 0)
+        }
+        setView(!isStudioView)
+      },
+    })
   }
 
-  useEffect(() => {
-    if (!isStudioView && scrollBeforeStudio.current > 0) {
-      window.scrollTo({top: scrollBeforeStudio.current, behavior: 'instant'})
-    }
-  }, [isStudioView])
+  // Studio (/about): a gentle entrance, each block fading up in turn.
+  // Work: fade back in where the visitor left off. Runs before paint.
+  // The first run only matters when the page opens on /about.
+  const isFirstViewRun = useRef(true)
+  useGSAP(
+    () => {
+      const first = isFirstViewRun.current
+      isFirstViewRun.current = false
+      const blocks = gsap.utils.toArray<HTMLElement>('[data-reveal]', studioRef.current)
+
+      if (isStudioView) {
+        gsap.set(workRef.current, {autoAlpha: 0})
+        gsap.set(studioRef.current, {autoAlpha: 1})
+        gsap.fromTo(
+          blocks,
+          {autoAlpha: 0, y: 14},
+          {autoAlpha: 1, y: 0, duration: 0.9, stagger: 0.09, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
+        )
+        return
+      }
+
+      if (first) return
+      gsap.set(studioRef.current, {autoAlpha: 0})
+      gsap.set(blocks, {autoAlpha: 0})
+      if (scrollBeforeStudio.current > 0) {
+        window.scrollTo({top: scrollBeforeStudio.current, behavior: 'instant'})
+      }
+      gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3})
+    },
+    {dependencies: [isStudioView]},
+  )
+
+  const handleNavigate = () => {
+    setIsNavigating(true)
+    gsap.to(workRef.current, {autoAlpha: 0, duration: 0.3})
+  }
 
   const showHeader = !hasSplash || !splashActive
 
@@ -117,7 +161,8 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
 
       <main className={styles.main}>
         <div
-          className={`${styles.workView} ${isStudioView ? styles.hidden : ''} ${isNavigating ? styles.fadeOut : ''} ${isReturningFade ? styles.returning : ''}`}
+          ref={workRef}
+          className={`${isStudioView ? styles.hidden : ''} ${isNavigating ? styles.navigating : ''}`}
           aria-hidden={isStudioView || undefined}
         >
           {hasSplash && splashActive && (
@@ -134,10 +179,11 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
             />
           )}
 
-          <ProjectList projects={projects} onNavigate={() => setIsNavigating(true)} />
+          <ProjectList projects={projects} onNavigate={handleNavigate} />
         </div>
 
         <div
+          ref={studioRef}
           className={`${styles.studioOverlay} ${isStudioView ? styles.active : ''}`}
           aria-hidden={!isStudioView || undefined}
         >

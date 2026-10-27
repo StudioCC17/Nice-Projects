@@ -51,6 +51,11 @@ export default async function RootLayout({children}: {children: React.ReactNode}
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        {/* Animated elements start hidden until GSAP reveals them; without
+            JavaScript, show everything. */}
+        <noscript>
+          <style>{`.site *, .site { opacity: 1 !important; visibility: visible !important; }`}</style>
+        </noscript>
         <script dangerouslySetInnerHTML={{
           __html: `if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; } window.scrollTo(0, 0);`
         }} />

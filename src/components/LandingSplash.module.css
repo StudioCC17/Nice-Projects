@@ -7,12 +7,7 @@
 }
 
 .imageWrapper {
-  opacity: 0;
-  transition: opacity 0.35s ease-in-out 0.5s;
-}
-
-.imageLoaded {
-  opacity: 1;
+  opacity: 0; /* faded in by GSAP once loaded */
 }
 
 .image {
@@ -31,29 +26,13 @@
   transform: translate(-50%, -50%);
   z-index: 201;
   pointer-events: none;
-  opacity: 0;
-  animation: logoFadeIn 0.4s ease-in-out 0.3s forwards;
-  transition:
-    top 0.5s ease-in-out 0.1s,
-    width 0.5s ease-in-out 0.1s,
-    transform 0.5s ease-in-out 0.1s;
-}
-
-.logoShrunk {
-  top: 10px;
-  width: 40vw;                    /* desktop shrunk */
-  transform: translate(-50%, 0);
+  opacity: 0; /* fades in and shrinks with GSAP */
 }
 
 .logo {
   width: 100%;
   height: auto;
   display: block;
-}
-
-@keyframes logoFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 /* ── Nav ────────────────────────────────────────────────────── */
@@ -90,10 +69,4 @@
   .mobileLogo { display: block; }
 
   .logoWrapper { width: 80vw; }
-  .logoShrunk { width: 60vw; }
-}
-
-@media (max-width: 768px) {
-  .logoWrapper { width: 80vw; }
-  .logoShrunk { width: 60vw; }
 }

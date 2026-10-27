@@ -1,6 +1,7 @@
 'use client'
 
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useRef, useState} from 'react'
+import {gsap, useGSAP} from '@/lib/motion'
 import Image from 'next/image'
 import styles from './Header.module.css'
 
@@ -21,17 +22,11 @@ export function Header({
   isNavigating,
   shouldFade = false,
 }: HeaderProps) {
+  const headerRef = useRef<HTMLElement>(null)
   const [logoLoaded, setLogoLoaded] = useState(false)
-  // If we're not supposed to fade, treat as already-faded-in immediately.
-  const [hasFadedIn, setHasFadedIn] = useState(!shouldFade)
-
-  useEffect(() => {
-    if (!shouldFade) return
-    if (logoLoaded && !hasFadedIn) {
-      const t = setTimeout(() => setHasFadedIn(true), 500)
-      return () => clearTimeout(t)
-    }
-  }, [logoLoaded, hasFadedIn, shouldFade])
+  // Coming back from a project, the header starts hidden and fades in once
+  // its logo has loaded. Fixed at mount so React never re-applies it over GSAP.
+  const [startHidden] = useState(shouldFade)
 
   const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
     if (el?.complete && el.naturalWidth > 0) {
@@ -44,30 +39,22 @@ export function Header({
     el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
   }, [])
 
-  // Opacity logic:
-  // - Navigating away: 0 (with transition for fade-out)
-  // - shouldFade is false: always 1, no transition (instant appearance)
-  // - shouldFade is true and not yet loaded: 0
-  // - shouldFade is true and loaded: 1 (with transition for fade-in)
-  // - hasFadedIn: locked at 1, no transition
-  let opacity: number
-  let transition: string
-
-  if (isNavigating) {
-    opacity = 0
-    transition = 'opacity 0.3s ease-in-out'
-  } else if (!shouldFade || hasFadedIn) {
-    opacity = 1
-    transition = 'none'
-  } else {
-    opacity = logoLoaded ? 1 : 0
-    transition = 'opacity 0.4s ease-in-out'
-  }
+  useGSAP(
+    () => {
+      if (isNavigating) {
+        gsap.to(headerRef.current, {autoAlpha: 0, duration: 0.3})
+      } else if (shouldFade && logoLoaded) {
+        gsap.to(headerRef.current, {autoAlpha: 1, duration: 0.4})
+      }
+    },
+    {dependencies: [isNavigating, shouldFade, logoLoaded]},
+  )
 
   return (
     <header
+      ref={headerRef}
       className={styles.header}
-      style={{opacity, transition}}
+      style={startHidden ? {opacity: 0} : undefined}
     >
       <div className={styles.logoContainer}>
         {logoUrl && (

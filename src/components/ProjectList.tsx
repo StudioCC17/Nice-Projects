@@ -1,6 +1,7 @@
 'use client'
 
-import {useCallback, useState} from 'react'
+import {useCallback} from 'react'
+import {gsap} from '@/lib/motion'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {urlFor} from '@/lib/sanity-image'
@@ -156,21 +157,30 @@ function ProjectImage({
   variant: 'canvas' | 'mobile'
   eager: boolean
 }) {
-  const [loaded, setLoaded] = useState(false)
-
   const dims = img.image.asset.metadata?.dimensions
   const aspectRatio = dims && dims.height > 0 ? `${dims.width} / ${dims.height}` : undefined
 
-  const handleRef = useCallback((el: HTMLImageElement | null) => {
-    if (el?.complete && el.naturalWidth > 0) {
-      el.decode().then(() => setLoaded(true)).catch(() => setLoaded(true))
-    }
+  // Fade each image in only once it has decoded, so it never appears
+  // half-drawn. Images start at opacity 0 in CSS.
+  const reveal = useCallback((el: HTMLImageElement) => {
+    if (el.dataset.revealed) return
+    el.dataset.revealed = 'true'
+    el.decode()
+      .catch(() => {})
+      .then(() => gsap.to(el, {autoAlpha: 1, duration: 0.4}))
   }, [])
 
-  const handleLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
-    const el = e.currentTarget
-    el.decode().then(() => setLoaded(true)).catch(() => setLoaded(true))
-  }, [])
+  const handleRef = useCallback(
+    (el: HTMLImageElement | null) => {
+      if (el?.complete && el.naturalWidth > 0) reveal(el)
+    },
+    [reveal],
+  )
+
+  const handleLoad = useCallback(
+    (e: React.SyntheticEvent<HTMLImageElement>) => reveal(e.currentTarget),
+    [reveal],
+  )
 
   const wrapperStyle =
     variant === 'canvas'
@@ -183,7 +193,7 @@ function ProjectImage({
         }
       : undefined
 
-  const imgClassName = `${styles.image} ${loaded ? styles.imageLoaded : ''}`
+  const imgClassName = styles.image
   const imgStyle = aspectRatio ? {aspectRatio} : undefined
 
   // Serve a size that matches how wide the image is drawn: on the canvas

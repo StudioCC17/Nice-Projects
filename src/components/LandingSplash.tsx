@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import Image from 'next/image'
+import {gsap, useGSAP} from '@/lib/motion'
 import styles from './LandingSplash.module.css'
 
 interface LandingSplashProps {
@@ -29,18 +30,11 @@ function randomBetween(min: number, max: number): number {
 }
 
 export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
-  const [logoShrunk, setLogoShrunk] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
+  const logoRef = useRef<HTMLDivElement>(null)
+  const imageRef = useRef<HTMLDivElement>(null)
   const hasTriggered = useRef(false)
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 1024)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
 
   const randomImage = useMemo(() => {
     if (!images?.length) return null
@@ -75,7 +69,9 @@ const [randomLayout, setRandomLayout] = useState<{
     if (heightVh > maxHeightVh) {
       const widthCeiling = (maxHeightVh / vwToVh) * imgAspect
       const safeMax = Math.max(minW, Math.min(maxW, widthCeiling))
-      width = randomBetween(minW, safeMax)
+      // Never wider than fits the screen's height, even below minW, so the
+      // image can't run off the bottom of very wide windows.
+      width = Math.min(randomBetween(minW, safeMax), widthCeiling)
       heightVh = (width / imgAspect) * vwToVh
     }
 
@@ -88,12 +84,44 @@ const [randomLayout, setRandomLayout] = useState<{
     setRandomLayout({width, top, left})
   }, [randomImage])
 
+  // The logo starts large and centred, fades in, and shrinks to the top of
+  // the screen on the first scroll or click. The shrink animates transform
+  // only (no top/width), so it stays smooth.
+  useGSAP(() => {
+    gsap.set(logoRef.current, {xPercent: -50, yPercent: -50, x: 0, y: 0, transformOrigin: '50% 0%'})
+    gsap.to(logoRef.current, {autoAlpha: 1, duration: 0.4, delay: 0.3})
+  })
+
+  const shrunkLogo = useCallback(() => {
+    const el = logoRef.current
+    const mobile = window.innerWidth <= 1024
+    // Same sizes as before: 67vw → 40vw on desktop, 80vw → 60vw on mobile
+    const scale = mobile ? 60 / 80 : 40 / 67
+    const height = el?.offsetHeight ?? 0
+    return {scale, y: 10 - window.innerHeight / 2 + height / 2}
+  }, [])
+
+  useEffect(() => {
+    const onResize = () => {
+      if (hasTriggered.current) gsap.set(logoRef.current, shrunkLogo())
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [shrunkLogo])
+
+  useGSAP(
+    () => {
+      if (imageLoaded) gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 0.5})
+    },
+    {dependencies: [imageLoaded]},
+  )
+
   const triggerShrink = useCallback(() => {
     if (hasTriggered.current) return
     hasTriggered.current = true
-    setLogoShrunk(true)
+    gsap.to(logoRef.current, {...shrunkLogo(), duration: 0.5, delay: 0.1})
     onLogoShrunk()
-  }, [onLogoShrunk])
+  }, [onLogoShrunk, shrunkLogo])
 
   const handleClick = useCallback(() => {
     triggerShrink()
@@ -157,7 +185,8 @@ const [randomLayout, setRandomLayout] = useState<{
       <div ref={sectionRef} className={styles.splash} onClick={handleClick}>
        {randomImage && randomLayout && (
           <div
-            className={`${styles.imageWrapper} ${imageLoaded ? styles.imageLoaded : ''}`}
+            ref={imageRef}
+            className={styles.imageWrapper}
             style={{
               position: 'absolute',
               width: `${randomLayout.width}vw`,
@@ -183,7 +212,7 @@ const [randomLayout, setRandomLayout] = useState<{
         )}
       </div>
 
-      <div className={`${styles.logoWrapper} ${logoShrunk ? styles.logoShrunk : ''}`}>
+      <div ref={logoRef} className={styles.logoWrapper}>
         {logoUrl && (
           <Image
             src={logoUrl}

@@ -21,17 +21,12 @@
   height: 100dvh;        
   background: var(--color-bg);
   overflow: hidden;
-  animation: galleryFadeIn 0.3s ease-in-out;
-  transition: opacity 0.3s ease-in-out;
-}
+  opacity: 0; /* faded in by GSAP */
 
-.galleryExiting {
-  opacity: 0;
-}
-
-@keyframes galleryFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  /* Space kept clear between the images and the window edges */
+  --safe-top: 60px;
+  --safe-bottom: 48px;
+  --safe-x: 3vw;
 }
 
 .empty {
@@ -58,7 +53,7 @@
   padding: 22px 3vw 0;
   height: 50px;
   pointer-events: none;
-  transition: opacity 0.3s ease-in-out;
+  opacity: 0;
 }
 
 .topBarTitle {
@@ -97,14 +92,6 @@
   justify-content: center;
   z-index: 999999;
   pointer-events: none;
-  transition: opacity 0.25s ease-in-out;
-}
-
-.titleVisible {
-  opacity: 1;
-}
-
-.titleHidden {
   opacity: 0;
 }
 
@@ -146,10 +133,22 @@
 
 /* ── Slides ─────────────────────────────────────────────────── */
 
+/* The safe area of the window. The stage inside it is the slide's
+   composition, scaled as large as it can be while still fitting (like
+   object-fit: contain), so images never run past the window edges. */
 .slideCanvas {
+  position: absolute;
+  inset: var(--safe-top) var(--safe-x) var(--safe-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.slideStage {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: min(100cqw, 100cqh * var(--stage-aspect));
+  aspect-ratio: var(--stage-aspect);
 }
 
 .slideMobile {
@@ -158,14 +157,6 @@
 
 .slideImageWrapper {
   position: absolute;
-  transition: opacity 0.2s ease-in-out;
-}
-
-.imageVisible {
-  opacity: 1;
-}
-
-.imageHidden {
   opacity: 0;
 }
 
@@ -173,17 +164,6 @@
   width: 100%;
   height: auto;
   display: block;
-}
-
-/* ── Visibility ─────────────────────────────────────────────── */
-
-.visible {
-  opacity: 1;
-}
-
-.hiddenFade {
-  opacity: 0;
-  pointer-events: none!important;
 }
 
 /* ── Photo Credit ───────────────────────────────────────────── */
@@ -205,14 +185,14 @@
   z-index: 10;
   padding: 0 3vw calc(25px + env(safe-area-inset-bottom));
   pointer-events: none;
-  transition: opacity 0.3s ease-in-out;
+  opacity: 0;
 }
 
 .descriptionArea {
   pointer-events: auto;
   width: 50%;
   padding-bottom: 12px;
-  transition: opacity 0.2s ease-in-out;
+  opacity: 0;
 }
 
 .description {
@@ -265,7 +245,6 @@
   font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--color-red);
-  transition: opacity 0.3s ease-in-out;
 }
 
 /* ── Mobile Bottom Left Nav ─────────────────────────────────── */
@@ -283,12 +262,7 @@
   background: var(--color-bg);
   overflow-y: auto;
   padding: 0 5vw calc(env(safe-area-inset-bottom));
-  animation: overlayFadeIn 0.25s ease-in-out;
-}
-
-@keyframes overlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  opacity: 0;
 }
 
 .infoOverlayHeader {
@@ -370,7 +344,7 @@
     display: flex;
     flex-direction: column;
     max-width: 100%;
-    transition: opacity 0.2s ease-in-out;
+    opacity: 0;
   }
 
   .slideMobile .slideImage {
@@ -378,6 +352,7 @@
     width: auto;
     max-width: 100%;
     max-height: 72vh;
+    max-height: 72dvh;
     object-fit: contain;
   }
 

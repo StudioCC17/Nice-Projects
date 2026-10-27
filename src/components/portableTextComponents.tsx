@@ -1,4 +1,23 @@
+import {createContext, useContext} from 'react'
 import type {PortableTextComponents} from '@portabletext/react'
+
+/**
+ * A link can't contain another link. When text carries both marks (e.g. a
+ * press credit with a PDF and a web link), the browser splits the nested
+ * <a> apart, the page no longer matches what React rendered, and React
+ * throws a hydration error (#418) and rebuilds the page. So any link inside
+ * another renders as plain text; the outer link wins.
+ */
+const InsideLink = createContext(false)
+
+function Anchor(props: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  if (useContext(InsideLink)) return <>{props.children}</>
+  return (
+    <InsideLink.Provider value={true}>
+      <a {...props} />
+    </InsideLink.Provider>
+  )
+}
 
 /**
  * portableTextComponents
@@ -21,12 +40,12 @@ export const portableTextComponents: PortableTextComponents = {
       const isExternal = /^https?:\/\//i.test(href)
 
       return (
-        <a
+        <Anchor
           href={href}
           {...(isExternal ? {target: '_blank', rel: 'noopener noreferrer'} : {})}
         >
           {children}
-        </a>
+        </Anchor>
       )
     },
 
@@ -38,9 +57,9 @@ export const portableTextComponents: PortableTextComponents = {
       if (!href) return <>{children}</>
 
       return (
-        <a href={href} target="_blank" rel="noopener noreferrer">
+        <Anchor href={href} target="_blank" rel="noopener noreferrer">
           {children}
-        </a>
+        </Anchor>
       )
     },
   },

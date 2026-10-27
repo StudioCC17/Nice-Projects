@@ -53,7 +53,7 @@ export function StudioOverlay({studio}: StudioOverlayProps) {
   return (
     <div className={styles.overlay}>
       <div className={styles.topSection}>
-        <div className={styles.blurb}>
+        <div className={styles.blurb} data-reveal>
           {headline && <h2 className={styles.headline}>{headline}</h2>}
           {description && (
             <div className={styles.description}>
@@ -61,7 +61,7 @@ export function StudioOverlay({studio}: StudioOverlayProps) {
             </div>
           )}
         </div>
-        <div className={styles.studioImageCol}>
+        <div className={styles.studioImageCol} data-reveal>
           {studioImageUrl && (
             <>
               <img
@@ -80,7 +80,7 @@ export function StudioOverlay({studio}: StudioOverlayProps) {
       {sections && sections.length > 0 && (
         <div className={styles.infoGrid}>
           {sections.map((section) => (
-            <div key={section._key} className={styles.infoSection}>
+            <div key={section._key} className={styles.infoSection} data-reveal>
               <h2 className={styles.sectionTitle}>{section.title}</h2>
               {section.content && (
                 <div className={styles.sectionContent}>
@@ -93,7 +93,7 @@ export function StudioOverlay({studio}: StudioOverlayProps) {
       )}
 
       {(footerLocations || email || instagramUrl) && (
-        <footer className={styles.footer}>
+        <footer className={styles.footer} data-reveal>
           {footerLocations && (
             <span className={styles.footerItem}>{footerLocations}</span>
           )}

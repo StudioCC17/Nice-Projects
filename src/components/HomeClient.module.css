@@ -3,28 +3,13 @@
   min-height: 100vh;
 }
 
-.workView {
-  /* no animation — instant show/hide */
-}
+/* Showing and hiding the views is animated with GSAP (HomeClient.tsx).
+   These classes give the right starting state before it runs. */
 
-.workView.returning {
-  opacity: 0;
-  transition: opacity 0.4s ease-in-out;
-}
-
-.workView {
-  transition: opacity 0s;
-}
-
-.hidden {
+.hidden,
+.navigating {
   opacity: 0;
   pointer-events: none;
-}
-
-.fadeOut {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s ease-in-out;
 }
 
 .studioOverlay {
@@ -40,11 +25,15 @@
   overflow-y: auto;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0s;
 }
 
 .studioOverlay.active {
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0s;
+}
+
+/* Studio content starts hidden and is revealed by GSAP, so it never
+   flashes up before the entrance plays. */
+.studioOverlay [data-reveal] {
+  opacity: 0;
 }
