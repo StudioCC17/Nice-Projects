@@ -1,6 +1,6 @@
 'use client'
 
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
 import styles from './LandingSplash.module.css'
@@ -34,55 +34,68 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   const sectionRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
   const hasTriggered = useRef(false)
 
-  const randomImage = useMemo(() => {
-    if (!images?.length) return null
-    return images[Math.floor(Math.random() * images.length)]
-  }, [images])
-
-const [randomLayout, setRandomLayout] = useState<{
+  const [splash, setSplash] = useState<{
+    image: NonNullable<LandingSplashProps['images']>[number]
     width: number
     top: number
     left: number
   } | null>(null)
+  const randomImage = splash?.image
+  const randomLayout = splash
 
+  // Picked on the client only, so the server render and hydration agree.
   useEffect(() => {
-    if (!randomImage) return
+    if (!images?.length) return
+    const image = images[Math.floor(Math.random() * images.length)]
 
-    const mobile = window.innerWidth <= 1024
-    const vwToVh = window.innerWidth / window.innerHeight
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const mobile = W <= 1024
+    const dims = image.asset.metadata?.dimensions
+    const aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
 
-    const dims = randomImage.asset.metadata?.dimensions
-    const imgAspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+    const padX = 0.03 * W
+    const padY = 0.05 * H
 
-    const padX = 3
-    const padY = 5
+    // Size by share of the screen's area, from one of three bands chosen
+    // evenly, so a visit can land small, medium or large whatever the
+    // image's shape.
+    const bands = mobile
+      ? [[0.12, 0.2], [0.2, 0.32], [0.32, 0.5]]
+      : [[0.04, 0.09], [0.09, 0.18], [0.18, 0.35]]
+    const [lo, hi] = bands[Math.floor(Math.random() * bands.length)]
+    let w = Math.sqrt(randomBetween(lo, hi) * W * H * aspect)
+    // Never larger than fits inside the margins.
+    w = Math.min(w, W - padX * 2, (H - padY * 2) * aspect)
+    const h = w / aspect
 
-    const minW = mobile ? 45 : 25
-    const maxW = mobile ? 80 : 60
-
-    let width = randomBetween(minW, maxW)
-    let heightVh = (width / imgAspect) * vwToVh
-    const maxHeightVh = 100 - padY * 2
-
-    if (heightVh > maxHeightVh) {
-      const widthCeiling = (maxHeightVh / vwToVh) * imgAspect
-      const safeMax = Math.max(minW, Math.min(maxW, widthCeiling))
-      // Never wider than fits the screen's height, even below minW, so the
-      // image can't run off the bottom of very wide windows.
-      width = Math.min(randomBetween(minW, safeMax), widthCeiling)
-      heightVh = (width / imgAspect) * vwToVh
+    // Anywhere it fits, but not too close to where the last visit put it.
+    let last: {x: number; y: number} | null = null
+    try {
+      last = JSON.parse(localStorage.getItem('splashSpot') || 'null')
+    } catch {}
+    let left = 0
+    let top = 0
+    for (let tries = 0; tries < 8; tries++) {
+      left = randomBetween(padX, Math.max(padX, W - w - padX))
+      top = randomBetween(padY, Math.max(padY, H - h - padY))
+      const x = (left + w / 2) / W
+      const y = (top + h / 2) / H
+      if (!last || Math.hypot(x - last.x, y - last.y) > 0.25) break
     }
+    try {
+      localStorage.setItem('splashSpot', JSON.stringify({x: (left + w / 2) / W, y: (top + h / 2) / H}))
+    } catch {}
 
-    const maxLeft = 100 - width - padX
-    const maxTop = 100 - heightVh - padY
-
-    const left = randomBetween(padX, Math.max(padX, maxLeft))
-    const top = randomBetween(padY, Math.max(padY, maxTop))
-
-    setRandomLayout({width, top, left})
-  }, [randomImage])
+    // Applied on the next frame (it's hidden until it fades in anyway).
+    const frame = requestAnimationFrame(() =>
+      setSplash({image, width: (w / W) * 100, top: (top / H) * 100, left: (left / W) * 100}),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [images])
 
   // The logo starts large and centred, fades in, and shrinks to the top of
   // the screen on the first scroll or click. The shrink animates transform
@@ -111,7 +124,10 @@ const [randomLayout, setRandomLayout] = useState<{
 
   useGSAP(
     () => {
-      if (imageLoaded) gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.2})
+      if (!imageLoaded) return
+      gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.2})
+      // The Studio link follows just after the image.
+      gsap.to(navRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.35})
     },
     {dependencies: [imageLoaded]},
   )
@@ -235,7 +251,7 @@ const [randomLayout, setRandomLayout] = useState<{
         )}
       </div>
 
-      <nav className={styles.splashNav}>
+      <nav ref={navRef} className={styles.splashNav}>
         <button type="button" className={styles.splashNavButton} onClick={onStudioClick}>
           Studio
         </button>
