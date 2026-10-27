@@ -94,12 +94,16 @@ const AUTHORED_ASPECT = 16 / 10
  * The frame is drawn exactly as in the Studio: the full window width, at
  * 16:10, centred vertically. Only if that would put an image closer than
  * the minimum gap to a window edge (e.g. on a wide 16:9 or ultrawide
- * screen) is the whole slide moved, and if moving isn't enough, scaled
+ * screen), or into the project title on the first slide, is the whole
+ * slide moved, and if moving isn't enough, scaled
  * down, by just enough to clear the edge. Everything moves together, so
  * overlaps stay exactly as composed.
  */
-function placeFrame(images: PositionedImage[], winW: number, winH: number) {
+function placeFrame(images: PositionedImage[], winW: number, winH: number, reservedTop = 0) {
   const gap = Math.max(24, 0.025 * Math.min(winW, winH))
+  // Highest an image may sit: below the window edge, or below anything
+  // reserved at the top (the project title on the first slide).
+  const minTop = Math.max(gap, reservedTop + gap)
   const frameW = winW
   if (!images.length) return {x: 0, y: 0, scale: 1}
   const frameH = winW / AUTHORED_ASPECT
@@ -124,14 +128,14 @@ function placeFrame(images: PositionedImage[], winW: number, winH: number) {
 
   const boxW = right - left
   const boxH = bottom - top
-  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - 2 * gap) / boxH)
+  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - minTop - gap) / boxH)
 
   // Scale about the centre of the images, then nudge back inside the gaps.
   const cx = (left + right) / 2
   const cy = (top + bottom) / 2
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
   const newLeft = clamp(cx - (boxW * scale) / 2, gap, winW - gap - boxW * scale)
-  const newTop = clamp(cy - (boxH * scale) / 2, gap, winH - gap - boxH * scale)
+  const newTop = clamp(cy - (boxH * scale) / 2, minTop, winH - gap - boxH * scale)
 
   // Transform for the frame (placed at the window's top-left, origin
   // top-left) that puts the images' box at newLeft/newTop.
@@ -263,11 +267,14 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   // Position the desktop frame for this slide and window (see placeFrame).
   const placeStage = useCallback(() => {
     if (!activeSlide || !stageRef.current) return
+    // The first slide also keeps clear of the big title across the top.
+    const title = titleRef.current?.querySelector('h3')
+    const reservedTop = currentSlide === 0 && title ? title.getBoundingClientRect().bottom : 0
     gsap.set(stageRef.current, {
-      ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight),
+      ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight, reservedTop),
       transformOrigin: '0 0',
     })
-  }, [activeSlide])
+  }, [activeSlide, currentSlide])
 
   useEffect(() => {
     window.addEventListener('resize', placeStage)
