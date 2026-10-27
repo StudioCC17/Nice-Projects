@@ -88,44 +88,57 @@ const UI_FADE = 0.3
  */
 const AUTHORED_ASPECT = 16 / 10
 
-interface FittedSlide {
-  /** Width / height of the box that holds the whole composition */
-  aspect: number
-  items: {left: number; top: number; width: number}[]
-}
-
 /**
- * Works out the smallest box that contains both the authored frame and
- * every image in the slide (an image can be placed hanging off the frame),
- * and re-expresses each image's position as a percentage of that box. The
- * box is then scaled in CSS to fit inside the window's safe area, so no
- * image ever runs off an edge, whatever the window's shape.
+ * Where to put a slide's frame on screen.
+ *
+ * The frame is drawn exactly as in the Studio: the full window width, at
+ * 16:10, centred vertically. Only if that would put an image closer than
+ * the minimum gap to a window edge (e.g. on a wide 16:9 or ultrawide
+ * screen) is the whole slide moved, and if moving isn't enough, scaled
+ * down, by just enough to clear the edge. Everything moves together, so
+ * overlaps stay exactly as composed.
  */
-function fitSlide(images: PositionedImage[]): FittedSlide {
-  let minX = 0
-  let minY = 0
-  let maxX = 100
-  let maxY = 100
-  const boxes = images.map((img) => {
+function placeFrame(images: PositionedImage[], winW: number, winH: number) {
+  const gap = Math.max(24, 0.025 * Math.min(winW, winH))
+  const frameW = winW
+  if (!images.length) return {x: 0, y: 0, scale: 1}
+  const frameH = winW / AUTHORED_ASPECT
+  const frameTop = (winH - frameH) / 2
+
+  // Bounding box of the images, in screen pixels, at the authored layout
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const img of images) {
     const dims = img.image.asset.metadata?.dimensions
     const imgAspect = dims && dims.height > 0 ? dims.width / dims.height : 1
-    // Height as a % of the frame's height
-    const height = (img.width * AUTHORED_ASPECT) / imgAspect
-    minX = Math.min(minX, img.x)
-    minY = Math.min(minY, img.y)
-    maxX = Math.max(maxX, img.x + img.width)
-    maxY = Math.max(maxY, img.y + height)
-    return img
-  })
-  const spanX = maxX - minX
-  const spanY = maxY - minY
+    const x = (img.x / 100) * frameW
+    const y = frameTop + (img.y / 100) * frameH
+    const w = (img.width / 100) * frameW
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x + w)
+    bottom = Math.max(bottom, y + w / imgAspect)
+  }
+
+  const boxW = right - left
+  const boxH = bottom - top
+  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - 2 * gap) / boxH)
+
+  // Scale about the centre of the images, then nudge back inside the gaps.
+  const cx = (left + right) / 2
+  const cy = (top + bottom) / 2
+  const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
+  const newLeft = clamp(cx - (boxW * scale) / 2, gap, winW - gap - boxW * scale)
+  const newTop = clamp(cy - (boxH * scale) / 2, gap, winH - gap - boxH * scale)
+
+  // Transform for the frame (placed at the window's top-left, origin
+  // top-left) that puts the images' box at newLeft/newTop.
   return {
-    aspect: (AUTHORED_ASPECT * spanX) / spanY,
-    items: boxes.map((img) => ({
-      left: ((img.x - minX) / spanX) * 100,
-      top: ((img.y - minY) / spanY) * 100,
-      width: (img.width / spanX) * 100,
-    })),
+    x: newLeft - left * scale,
+    y: newTop - (top - frameTop) * scale,
+    scale,
   }
 }
 
@@ -196,7 +209,7 @@ function PressCredits({press, className}: {press: PressItem[]; className: string
 export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const router = useRouter()
   const {title, gallery, description, photographer, press} = project
-  const slides = gallery ?? []
+  const slides = useMemo(() => gallery ?? [], [gallery])
 
   // null until the viewport has been measured in the browser, so nothing
   // animates on a guess and then corrects itself.
@@ -221,7 +234,12 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const mobileRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
 
+  // True only during the short fade-out between slides. Visitors can move
+  // on while a slide is still fading in.
   const isBusy = useRef(false)
+  // Bumped whenever the slide changes, so a fade-in still waiting for its
+  // images can tell it's out of date and skip itself.
+  const revealId = useRef(0)
   const isExiting = useRef(false)
   const hasNavigated = useRef(false)
 
@@ -241,7 +259,20 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   const totalViews = slideViews.length
   const activeSlide = slideViews[currentSlide] ?? slideViews[0]
-  const fitted = useMemo(() => (activeSlide ? fitSlide(activeSlide.images) : null), [activeSlide])
+
+  // Position the desktop frame for this slide and window (see placeFrame).
+  const placeStage = useCallback(() => {
+    if (!activeSlide || !stageRef.current) return
+    gsap.set(stageRef.current, {
+      ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight),
+      transformOrigin: '0 0',
+    })
+  }, [activeSlide])
+
+  useEffect(() => {
+    window.addEventListener('resize', placeStage)
+    return () => window.removeEventListener('resize', placeStage)
+  }, [placeStage])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1024px)')
@@ -287,6 +318,9 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   useGSAP(
     (_, contextSafe) => {
       if (!mode) return
+      const id = ++revealId.current
+      isBusy.current = false
+      placeStage()
       const container = isMobile ? mobileRef.current : stageRef.current
       const items = gsap.utils.toArray<HTMLElement>('[data-slide-item]', container)
       gsap.set(items, {autoAlpha: 0})
@@ -294,26 +328,17 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       // The very first view waits for the title splash.
       const firstDelay = hasNavigated.current ? 0.05 : isMobile ? 2.5 : 1
       const started = performance.now()
-      let cancelled = false
-
       const reveal = contextSafe!(() => {
-        if (cancelled) return
+        if (id !== revealId.current) return
         const elapsed = (performance.now() - started) / 1000
         gsap.to(items, {
           autoAlpha: 1,
           duration: FADE_IN,
           stagger: FADE_STAGGER,
           delay: Math.max(0, firstDelay - elapsed),
-          onComplete: () => {
-            isBusy.current = false
-          },
         })
       })
       imagesReady(container).then(reveal)
-
-      return () => {
-        cancelled = true
-      }
     },
     {dependencies: [currentSlide, mode, activeSlide?.key]},
   )
@@ -322,15 +347,24 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     (nextIndex: number) => {
       if (isBusy.current || isExiting.current || totalViews < 2) return
       isBusy.current = true
+      revealId.current++ // cancel a fade-in still waiting for images
       hasNavigated.current = true
       setShowTitle(false)
       setTargetSlide(nextIndex)
 
       const container = isMobile ? mobileRef.current : stageRef.current
       const items = gsap.utils.toArray<HTMLElement>('[data-slide-item]', container)
+      // Stop any fade-in mid-way, then fade out from wherever it got to.
+      // Nothing else animates these images now, so onComplete always runs.
+      gsap.killTweensOf(items)
+      if (!items.length) {
+        setCurrentSlide(nextIndex)
+        return
+      }
       gsap.to(items, {
         autoAlpha: 0,
         duration: FADE_OUT,
+        overwrite: true,
         onComplete: () => setCurrentSlide(nextIndex),
       })
     },
@@ -461,23 +495,19 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
           onClick={goToNext}
         />
 
-        {activeSlide && fitted && (
+        {activeSlide && (
           <>
             <div className={styles.slideCanvas}>
-              <div
-                ref={stageRef}
-                className={styles.slideStage}
-                style={{'--stage-aspect': fitted.aspect} as React.CSSProperties}
-              >
+              <div ref={stageRef} className={styles.slideStage}>
                 {activeSlide.images.map((img, imgIndex) => (
                   <div
                     key={`${activeSlide.key}-${img._key}`}
                     data-slide-item
                     className={styles.slideImageWrapper}
                     style={{
-                      left: `${fitted.items[imgIndex].left}%`,
-                      top: `${fitted.items[imgIndex].top}%`,
-                      width: `${fitted.items[imgIndex].width}%`,
+                      left: `${img.x}%`,
+                      top: `${img.y}%`,
+                      width: `${img.width}%`,
                       zIndex: img.zIndex,
                     }}
                   >

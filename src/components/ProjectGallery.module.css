@@ -22,11 +22,6 @@
   background: var(--color-bg);
   overflow: hidden;
   opacity: 0; /* faded in by GSAP */
-
-  /* Space kept clear between the images and the window edges */
-  --safe-top: 60px;
-  --safe-bottom: 48px;
-  --safe-x: 3vw;
 }
 
 .empty {
@@ -133,22 +128,20 @@
 
 /* ── Slides ─────────────────────────────────────────────────── */
 
-/* The safe area of the window. The stage inside it is the slide's
-   composition, scaled as large as it can be while still fitting (like
-   object-fit: contain), so images never run past the window edges. */
 .slideCanvas {
   position: absolute;
-  inset: var(--safe-top) var(--safe-x) var(--safe-bottom);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  container-type: size;
+  inset: 0;
 }
 
+/* The Studio's 16:10 frame at full window width. GSAP positions it per
+   slide and window, moving or scaling it only when an image would
+   otherwise cross a window edge (placeFrame in ProjectGallery.tsx). */
 .slideStage {
-  position: relative;
-  width: min(100cqw, 100cqh * var(--stage-aspect));
-  aspect-ratio: var(--stage-aspect);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 16 / 10;
 }
 
 .slideMobile {
