@@ -107,7 +107,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     })
   }
 
-  // Studio (/about): a gentle entrance, each block fading up in turn.
+  // Studio (/about): a gentle entrance, each block fading in in turn.
   // Work: fade back in where the visitor left off. Runs before paint.
   // The first run only matters when the page opens on /about.
   const isFirstViewRun = useRef(true)
@@ -122,8 +122,8 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
         gsap.set(studioRef.current, {autoAlpha: 1})
         gsap.fromTo(
           blocks,
-          {autoAlpha: 0, y: 14},
-          {autoAlpha: 1, y: 0, duration: 0.9, stagger: 0.09, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
+          {autoAlpha: 0},
+          {autoAlpha: 1, duration: 0.9, stagger: 0.09, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
         )
         return
       }
