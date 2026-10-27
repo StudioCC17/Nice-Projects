@@ -154,6 +154,8 @@
 .slideImageWrapper {
   position: absolute;
   opacity: 0;
+  /* Fades are GPU-composited rather than repainted every frame */
+  will-change: opacity;
 }
 
 .slideImage {
@@ -341,6 +343,7 @@
     flex-direction: column;
     max-width: 100%;
     opacity: 0;
+    will-change: opacity;
   }
 
   .slideMobile .slideImage {

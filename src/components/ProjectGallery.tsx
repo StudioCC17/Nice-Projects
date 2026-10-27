@@ -76,9 +76,11 @@ interface SlideView {
 }
 
 // GSAP timings, in seconds
-const FADE_OUT = 0.2
-const FADE_IN = 0.35
-const FADE_STAGGER = 0.28
+const FADE_OUT = 0.2 // description and UI
+const CROSSFADE_OUT = 0.6 // the slide being left
+const FADE_IN = 0.6 // each image of the arriving slide
+const FADE_STAGGER = 0.15
+const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
 
 /**
@@ -147,7 +149,7 @@ function placeFrame(images: PositionedImage[], winW: number, winH: number, reser
 }
 
 /** Resolves once every image in `container` has loaded and decoded (or after `timeout` ms). */
-function imagesReady(container: HTMLElement | null, timeout = 2000): Promise<void> {
+function imagesReady(container: HTMLElement | null, timeout = 1200): Promise<void> {
   if (!container) return Promise.resolve()
   const images = Array.from(container.querySelectorAll('img'))
   const ready = images.map((img) => {
@@ -220,10 +222,9 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const [mode, setMode] = useState<'desktop' | 'mobile' | null>(null)
   const isMobile = mode === 'mobile'
 
-  // targetSlide changes as soon as the visitor navigates; currentSlide
-  // changes once the outgoing images have faded.
   const [currentSlide, setCurrentSlide] = useState(0)
-  const [targetSlide, setTargetSlide] = useState(0)
+  // Views still on screen while they crossfade out under the current one.
+  const [leaving, setLeaving] = useState<number[]>([])
   const [showTitle, setShowTitle] = useState(true)
   const [showNav, setShowNav] = useState(false)
   const [descReady, setDescReady] = useState(false)
@@ -234,14 +235,10 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const topBarRef = useRef<HTMLElement>(null)
   const bottomBarRef = useRef<HTMLElement>(null)
   const descRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const mobileRef = useRef<HTMLDivElement>(null)
+  const slideAreaRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
 
-  // True only during the short fade-out between slides. Visitors can move
-  // on while a slide is still fading in.
-  const isBusy = useRef(false)
-  // Bumped whenever the slide changes, so a fade-in still waiting for its
+  // Bumped whenever the slide changes, so a crossfade still waiting for its
   // images can tell it's out of date and skip itself.
   const revealId = useRef(0)
   const isExiting = useRef(false)
@@ -264,17 +261,28 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const totalViews = slideViews.length
   const activeSlide = slideViews[currentSlide] ?? slideViews[0]
 
-  // Position the desktop frame for this slide and window (see placeFrame).
+  // Each view is its own layer (desktop frame + mobile screen), so the one
+  // being left can crossfade with the one arriving.
+  const layerFor = useCallback(
+    (key: string, mobile: boolean) =>
+      slideAreaRef.current?.querySelector<HTMLElement>(
+        `[${mobile ? 'data-mobile' : 'data-stage'}="${CSS.escape(key)}"]`,
+      ) ?? null,
+    [],
+  )
+
+  // Position the current desktop frame for this slide and window (see placeFrame).
   const placeStage = useCallback(() => {
-    if (!activeSlide || !stageRef.current) return
+    const stage = activeSlide && layerFor(activeSlide.key, false)
+    if (!stage) return
     // The first slide also keeps clear of the big title across the top.
     const title = titleRef.current?.querySelector('h3')
     const reservedTop = currentSlide === 0 && title ? title.getBoundingClientRect().bottom : 0
-    gsap.set(stageRef.current, {
+    gsap.set(stage, {
       ...placeFrame(activeSlide.images, window.innerWidth, window.innerHeight, reservedTop),
       transformOrigin: '0 0',
     })
-  }, [activeSlide, currentSlide])
+  }, [activeSlide, currentSlide, layerFor])
 
   useEffect(() => {
     window.addEventListener('resize', placeStage)
@@ -287,7 +295,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       setMode(mq.matches ? 'mobile' : 'desktop')
       // Slide numbering differs between the two layouts, so start over.
       setCurrentSlide(0)
-      setTargetSlide(0)
+      setLeaving([])
     }
     update()
     mq.addEventListener('change', update)
@@ -312,70 +320,74 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     return () => timers.forEach(clearTimeout)
   }, [mode, isMobile])
 
-  const topBarHidden = !isMobile && targetSlide === 0
+  const topBarHidden = !isMobile && currentSlide === 0
   useFade(titleRef, showTitle && !!mode, 0.25)
   useFade(topBarRef, showNav && !topBarHidden)
   useFade(bottomBarRef, mode === 'desktop' || showNav)
-  useFade(descRef, targetSlide === 0 && descReady, FADE_OUT)
+  useFade(descRef, currentSlide === 0 && descReady, FADE_OUT)
 
   // ── Slide images ───────────────────────────────────────────
-  // Runs after each slide change has rendered (before paint): the new
-  // images start hidden, wait until they've decoded so they never appear
-  // half-drawn, then fade in one after another.
+  // Runs after each slide change has rendered (before paint). The slide
+  // being left stays fully visible until the arriving slide's images have
+  // decoded (so nothing appears half-drawn and the screen is never blank),
+  // then the two crossfade: the old one fades out as the new images fade
+  // in one after another.
   useGSAP(
     (_, contextSafe) => {
-      if (!mode) return
+      if (!mode || !activeSlide) return
       const id = ++revealId.current
-      isBusy.current = false
       placeStage()
-      const container = isMobile ? mobileRef.current : stageRef.current
-      const items = gsap.utils.toArray<HTMLElement>('[data-slide-item]', container)
-      gsap.set(items, {autoAlpha: 0})
+      const layer = layerFor(activeSlide.key, isMobile)
+      const items = gsap.utils.toArray<HTMLElement>('[data-slide-item]', layer)
+      // Coming back to a view that was still fading out: stop that.
+      gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0.05 : isMobile ? 2.5 : 1
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 1
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
         const elapsed = (performance.now() - started) / 1000
+        const delay = Math.max(0, firstDelay - elapsed)
+
+        const leavingLayers = gsap.utils.toArray<HTMLElement>(
+          isMobile ? '[data-mobile][data-leaving]' : '[data-stage][data-leaving]',
+          slideAreaRef.current,
+        )
+        const outgoing = leavingLayers.flatMap((el) =>
+          gsap.utils.toArray<HTMLElement>('[data-slide-item]', el),
+        )
+        const done = leavingLayers.map((el) => Number(el.dataset.index))
+        gsap.to(outgoing, {
+          autoAlpha: 0,
+          duration: CROSSFADE_OUT,
+          ease: SLIDE_EASE,
+          onComplete: () => setLeaving((l) => l.filter((i) => !done.includes(i))),
+        })
         gsap.to(items, {
           autoAlpha: 1,
           duration: FADE_IN,
           stagger: FADE_STAGGER,
-          delay: Math.max(0, firstDelay - elapsed),
+          ease: SLIDE_EASE,
+          delay,
         })
       })
-      imagesReady(container).then(reveal)
+      imagesReady(layer).then(reveal)
     },
     {dependencies: [currentSlide, mode, activeSlide?.key]},
   )
 
+  // Never blocked: a click mid-crossfade simply moves on, and whatever is
+  // on screen joins the views fading out.
   const transitionToSlide = useCallback(
     (nextIndex: number) => {
-      if (isBusy.current || isExiting.current || totalViews < 2) return
-      isBusy.current = true
-      revealId.current++ // cancel a fade-in still waiting for images
+      if (isExiting.current || totalViews < 2) return
       hasNavigated.current = true
       setShowTitle(false)
-      setTargetSlide(nextIndex)
-
-      const container = isMobile ? mobileRef.current : stageRef.current
-      const items = gsap.utils.toArray<HTMLElement>('[data-slide-item]', container)
-      // Stop any fade-in mid-way, then fade out from wherever it got to.
-      // Nothing else animates these images now, so onComplete always runs.
-      gsap.killTweensOf(items)
-      if (!items.length) {
-        setCurrentSlide(nextIndex)
-        return
-      }
-      gsap.to(items, {
-        autoAlpha: 0,
-        duration: FADE_OUT,
-        overwrite: true,
-        onComplete: () => setCurrentSlide(nextIndex),
-      })
+      setLeaving((l) => [...l.filter((i) => i !== nextIndex && i !== currentSlide), currentSlide])
+      setCurrentSlide(nextIndex)
     },
-    [isMobile, totalViews],
+    [currentSlide, totalViews],
   )
 
   const goToNext = useCallback(() => {
@@ -437,23 +449,20 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [goToNext, goToPrev, exitGallery, showInfoOverlay])
 
-  // Preload the next view so it's ready by the time the visitor gets there.
+  // Load the next two views and the previous one ahead of time, at the
+  // size this layout uses, so a slide is ready the moment it's asked for.
   useEffect(() => {
-    const nextIndex = currentSlide + 1
-    if (nextIndex >= totalViews) return
-
-    const nextSlide = slideViews[nextIndex]
-    if (!nextSlide?.images) return
-
-    nextSlide.images.forEach((img) => {
-      if (img.image?.asset) {
-        const desktop = new Image()
-        desktop.src = urlFor(img.image).width(1400).auto('format').url()
-        const mobile = new Image()
-        mobile.src = urlFor(img.image).width(800).auto('format').url()
+    if (!mode || totalViews < 2) return
+    const around = [1, 2, -1].map((step) => (currentSlide + step + totalViews) % totalViews)
+    for (const index of new Set(around)) {
+      for (const img of slideViews[index]?.images ?? []) {
+        if (!img.image?.asset) continue
+        const preload = new Image()
+        preload.decoding = 'async'
+        preload.src = urlFor(img.image).width(isMobile ? 800 : 1400).auto('format').url()
       }
-    })
-  }, [currentSlide, totalViews, slideViews])
+    }
+  }, [currentSlide, totalViews, slideViews, mode, isMobile])
 
   if (totalViews === 0) {
     return (
@@ -464,6 +473,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     )
   }
 
+  const layerIndexes = [...leaving.filter((i) => i !== currentSlide && i < totalViews), currentSlide]
   const hasInfo = (description && description.length > 0) || (press && press.length > 0)
 
   return (
@@ -482,7 +492,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       </header>
 
       {/* ── Slide Area ──────────────────────────────────────── */}
-      <div className={styles.slideArea}>
+      <div ref={slideAreaRef} className={styles.slideArea}>
         <div ref={titleRef} className={styles.titleSplash}>
           <h3 className={styles.titleSplashText}>{title}</h3>
         </div>
@@ -502,13 +512,21 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
           onClick={goToNext}
         />
 
-        {activeSlide && (
-          <>
-            <div className={styles.slideCanvas}>
-              <div ref={stageRef} className={styles.slideStage}>
-                {activeSlide.images.map((img, imgIndex) => (
+        {/* Leaving views first, so the arriving one sits on top. */}
+        <div className={styles.slideCanvas}>
+          {layerIndexes.map((index) => {
+            const view = slideViews[index]
+            return (
+              <div
+                key={view.key}
+                data-stage={view.key}
+                data-index={index}
+                data-leaving={index !== currentSlide || undefined}
+                className={styles.slideStage}
+              >
+                {view.images.map((img, imgIndex) => (
                   <div
-                    key={`${activeSlide.key}-${img._key}`}
+                    key={img._key}
                     data-slide-item
                     className={styles.slideImageWrapper}
                     style={{
@@ -523,34 +541,41 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
                       alt={img.alt ?? title}
                       className={styles.slideImage}
                     />
-                    {currentSlide === 0 && imgIndex === 0 && photographer && (
+                    {index === 0 && imgIndex === 0 && photographer && (
                       <p className={styles.photoCredit}>Photography by {photographer}</p>
                     )}
                   </div>
                 ))}
               </div>
-            </div>
+            )
+          })}
+        </div>
 
-            <div ref={mobileRef} className={styles.slideMobile}>
-              {activeSlide.images.map((img, imgIndex) => (
-                <div
-                  key={`${activeSlide.key}-${img._key}`}
-                  data-slide-item
-                  className={styles.slideMobileItem}
-                >
+        {layerIndexes.map((index) => {
+          const view = slideViews[index]
+          return (
+            <div
+              key={view.key}
+              data-mobile={view.key}
+              data-index={index}
+              data-leaving={index !== currentSlide || undefined}
+              className={styles.slideMobile}
+            >
+              {view.images.map((img, imgIndex) => (
+                <div key={img._key} data-slide-item className={styles.slideMobileItem}>
                   <img
                     src={urlFor(img.image).width(800).auto('format').url()}
                     alt={img.alt ?? title}
                     className={styles.slideImage}
                   />
-                  {currentSlide === 0 && imgIndex === 0 && photographer && (
+                  {index === 0 && imgIndex === 0 && photographer && (
                     <p className={styles.photoCredit}>Photography by {photographer}</p>
                   )}
                 </div>
               ))}
             </div>
-          </>
-        )}
+          )
+        })}
       </div>
 
       {/* ── Bottom Bar ──────────────────────────────────────── */}
