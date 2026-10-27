@@ -80,6 +80,7 @@ const FADE_OUT = 0.2 // description and UI
 const CROSSFADE_OUT = 0.5 // the slide being left, all its images together
 const FADE_IN = 0.4 // each image of the arriving slide...
 const FADE_STAGGER = 0.4 // ...one after another
+const FIRST_IMAGE_DELAY = 0.3 // lets the leaving view clear a little before the first image
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
 
@@ -366,7 +367,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
         const elapsed = (performance.now() - started) / 1000
-        const delay = Math.max(0, firstDelay - elapsed)
+        const delay = Math.max(0, firstDelay - elapsed) + FIRST_IMAGE_DELAY
 
         const leavingLayers = gsap.utils.toArray<HTMLElement>(
           isMobile ? '[data-mobile][data-leaving]' : '[data-stage][data-leaving]',

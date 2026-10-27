@@ -123,7 +123,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
         gsap.fromTo(
           blocks,
           {autoAlpha: 0},
-          {autoAlpha: 1, duration: 0.9, stagger: 0.09, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
+          {autoAlpha: 1, duration: 0.5, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
         )
         return
       }
