@@ -103,6 +103,9 @@ const AUTHORED_ASPECT = 16 / 10
  */
 function placeFrame(images: PositionedImage[], winW: number, winH: number) {
   const gap = Math.max(24, 0.025 * Math.min(winW, winH))
+  // Top and bottom also stay clear of the header and footer text (the bars
+  // are 50px tall), with a little air beneath them.
+  const gapY = Math.max(gap, 64)
   const frameW = winW
   if (!images.length) return {x: 0, y: 0, scale: 1}
   const frameH = winW / AUTHORED_ASPECT
@@ -127,14 +130,14 @@ function placeFrame(images: PositionedImage[], winW: number, winH: number) {
 
   const boxW = right - left
   const boxH = bottom - top
-  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - 2 * gap) / boxH)
+  const scale = Math.min(1, (winW - 2 * gap) / boxW, (winH - 2 * gapY) / boxH)
 
   // Scale about the centre of the images, then nudge back inside the gaps.
   const cx = (left + right) / 2
   const cy = (top + bottom) / 2
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
   const newLeft = clamp(cx - (boxW * scale) / 2, gap, winW - gap - boxW * scale)
-  const newTop = clamp(cy - (boxH * scale) / 2, gap, winH - gap - boxH * scale)
+  const newTop = clamp(cy - (boxH * scale) / 2, gapY, winH - gapY - boxH * scale)
 
   // Transform for the frame (placed at the window's top-left, origin
   // top-left) that puts the images' box at newLeft/newTop.
