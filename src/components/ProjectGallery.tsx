@@ -80,6 +80,7 @@ const FADE_OUT = 0.2 // description and UI
 const CROSSFADE_OUT = 0.4 // the slide being left, all its images together
 const FADE_IN = 0.3 // each image of the arriving slide...
 const FADE_STAGGER = 0.3 // ...one after another
+const FADE_IN_DESC = 0.5 // the description, alongside the title
 const FIRST_IMAGE_DELAY = 0.3 // lets the leaving view clear a little before the first image
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
@@ -304,14 +305,15 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     gsap.to(rootRef.current, {autoAlpha: 1, duration: UI_FADE})
   })
 
-  // Top bar, description and (on mobile) the bottom bar wait for the title
-  // splash on the first view; the title hides itself after 2s on mobile.
+  // On desktop the description arrives with the title and the images follow.
+  // On mobile the top bar, description and bottom bar wait for the title
+  // splash, which hides itself after 2s.
   useEffect(() => {
     if (!mode) return
     const delay = isMobile ? 2500 : 1000
     const timers = [
       setTimeout(() => setShowNav(true), isMobile ? delay : 0),
-      setTimeout(() => setDescReady(true), delay),
+      setTimeout(() => setDescReady(true), isMobile ? delay : 0),
     ]
     if (isMobile) timers.push(setTimeout(() => setShowTitle(false), 2000))
     return () => timers.forEach(clearTimeout)
@@ -346,7 +348,8 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   useFade(titleRef, showTitle && !!mode, 0.25)
   useFade(topBarRef, showNav && !topBarHidden)
   useFade(bottomBarRef, mode === 'desktop' || showNav)
-  useFade(descRef, currentSlide === 0 && descReady, FADE_OUT)
+  const showDesc = currentSlide === 0 && descReady
+  useFade(descRef, showDesc, showDesc ? FADE_IN_DESC : FADE_OUT)
 
   // ── Slide images ───────────────────────────────────────────
   // Runs after each slide change has rendered (before paint). The slide
@@ -365,7 +368,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 1
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 1.6
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
