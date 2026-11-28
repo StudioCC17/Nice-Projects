@@ -234,6 +234,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLDivElement>(null)
   const topBarRef = useRef<HTMLElement>(null)
+  const topBarTitleRef = useRef<HTMLDivElement>(null)
   const bottomBarRef = useRef<HTMLElement>(null)
   const descRef = useRef<HTMLDivElement>(null)
   const slideAreaRef = useRef<HTMLDivElement>(null)
@@ -346,6 +347,8 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   useFade(titleRef, showTitle && !!mode, 0.2)
   useFade(topBarRef, showNav)
+  // On desktop the first slide already shows the title large.
+  useFade(topBarTitleRef, isMobile || currentSlide !== 0)
   useFade(bottomBarRef, mode === 'desktop' || showNav)
   const showDesc = currentSlide === 0 && descReady
   useFade(descRef, showDesc, showDesc ? FADE_IN_DESC : FADE_OUT)
@@ -516,7 +519,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     <div ref={rootRef} className={`site ${styles.gallery}`}>
       {/* ── Top Bar ─────────────────────────────────────────── */}
       <header ref={topBarRef} className={styles.topBar}>
-        <div className={styles.topBarTitle}>
+        <div ref={topBarTitleRef} className={styles.topBarTitle}>
           <span className={styles.titleText}>{title}</span>
         </div>
         <div className={styles.topBarRight}>
