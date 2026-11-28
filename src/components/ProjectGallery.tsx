@@ -77,11 +77,11 @@ interface SlideView {
 
 // GSAP timings, in seconds
 const FADE_OUT = 0.2 // description and UI
-const CROSSFADE_OUT = 0.4 // the slide being left, all its images together
-const FADE_IN = 0.3 // each image of the arriving slide...
-const FADE_STAGGER = 0.3 // ...one after another
+const CROSSFADE_OUT = 0.45 // the slide being left, all its images together
+const FADE_IN = 0.45 // each image of the arriving slide, overlapping it...
+const FADE_STAGGER = 0.15 // ...one after another
 const FADE_IN_DESC = 0.5 // the description, alongside the title
-const FIRST_IMAGE_DELAY = 0.3 // lets the leaving view clear a little before the first image
+const FIRST_IMAGE_DELAY = 0.3 // on opening a project, after the title and description
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
 
@@ -373,7 +373,8 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
         const elapsed = (performance.now() - started) / 1000
-        const delay = Math.max(0, firstDelay - elapsed) + FIRST_IMAGE_DELAY
+        // Changing slide crossfades straight away; the first view waits.
+        const delay = hasNavigated.current ? 0 : Math.max(0, firstDelay - elapsed) + FIRST_IMAGE_DELAY
 
         const leavingLayers = gsap.utils.toArray<HTMLElement>(
           isMobile ? '[data-mobile][data-leaving]' : '[data-stage][data-leaving]',
