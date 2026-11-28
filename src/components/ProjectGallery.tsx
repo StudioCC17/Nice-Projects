@@ -344,9 +344,8 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     return () => window.removeEventListener('resize', placeTitle)
   }, [mode, placeTitle])
 
-  const topBarHidden = !isMobile && currentSlide === 0
   useFade(titleRef, showTitle && !!mode, 0.2)
-  useFade(topBarRef, showNav && !topBarHidden)
+  useFade(topBarRef, showNav)
   useFade(bottomBarRef, mode === 'desktop' || showNav)
   const showDesc = currentSlide === 0 && descReady
   useFade(descRef, showDesc, showDesc ? FADE_IN_DESC : FADE_OUT)
