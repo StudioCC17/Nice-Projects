@@ -12,6 +12,10 @@ interface HeaderProps {
   onToggleView: () => void
   isNavigating?: boolean
   shouldFade?: boolean
+  // Mounted hidden (behind the homepage splash) so its logo is loaded and
+  // ready; whoever hides it reveals it.
+  concealed?: boolean
+  ref?: React.Ref<HTMLElement>
 }
 
 export function Header({
@@ -21,12 +25,22 @@ export function Header({
   onToggleView,
   isNavigating,
   shouldFade = false,
+  concealed = false,
+  ref,
 }: HeaderProps) {
   const headerRef = useRef<HTMLElement>(null)
+  const setHeaderRef = useCallback(
+    (el: HTMLElement | null) => {
+      headerRef.current = el
+      if (typeof ref === 'function') ref(el)
+      else if (ref) ref.current = el
+    },
+    [ref],
+  )
   const [logoLoaded, setLogoLoaded] = useState(false)
   // Coming back from a project, the header starts hidden and fades in once
   // its logo has loaded. Fixed at mount so React never re-applies it over GSAP.
-  const [startHidden] = useState(shouldFade)
+  const [startHidden] = useState(shouldFade || concealed)
 
   const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
     if (el?.complete && el.naturalWidth > 0) {
@@ -44,7 +58,7 @@ export function Header({
       if (isNavigating) {
         gsap.to(headerRef.current, {autoAlpha: 0, duration: 0.3})
       } else if (shouldFade && logoLoaded) {
-        gsap.to(headerRef.current, {autoAlpha: 1, duration: 0.4})
+        gsap.to(headerRef.current, {autoAlpha: 1, duration: 0.25})
       }
     },
     {dependencies: [isNavigating, shouldFade, logoLoaded]},
@@ -52,9 +66,9 @@ export function Header({
 
   return (
     <header
-      ref={headerRef}
+      ref={setHeaderRef}
       className={styles.header}
-      style={startHidden ? {opacity: 0} : undefined}
+      style={startHidden ? {opacity: 0, visibility: 'hidden'} : undefined}
     >
       <div className={styles.logoContainer}>
         {logoUrl && (

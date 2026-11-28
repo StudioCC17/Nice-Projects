@@ -22,7 +22,8 @@ interface LandingSplashProps {
   }>
   onLogoShrunk: () => void
   onScrolledPast: () => void
-  onStudioClick: () => void
+  // Told whether the logo has shrunk to the top; returns whether it switched.
+  onStudioClick: (logoAtTop: boolean) => boolean
 }
 
 function randomBetween(min: number, max: number): number {
@@ -33,6 +34,23 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
+  const [logoLoaded, setLogoLoaded] = useState(false)
+  // Only the logo that's displayed counts (the other is display: none).
+  const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
+    if (el?.complete && el.naturalWidth > 0 && el.getClientRects().length > 0) {
+      el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
+    }
+  }, [])
+  const handleLogoLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
+    const el = e.currentTarget
+    if (el.getClientRects().length === 0) return
+    el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
+  }, [])
+  // Never leave the logo hidden if its load is somehow missed.
+  useEffect(() => {
+    const timer = setTimeout(() => setLogoLoaded(true), 2500)
+    return () => clearTimeout(timer)
+  }, [])
   const imageRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const hasTriggered = useRef(false)
@@ -131,8 +149,15 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   // only (no top/width), so it stays smooth.
   useGSAP(() => {
     gsap.set(logoRef.current, {xPercent: -50, yPercent: -50, x: 0, y: 0, transformOrigin: '50% 0%'})
-    gsap.to(logoRef.current, {autoAlpha: 1, duration: 0.4, delay: 0.3})
   })
+  // Fade in as soon as the logo has loaded, so it never arrives part-way
+  // through (or after) its fade.
+  useGSAP(
+    () => {
+      if (logoLoaded) gsap.to(logoRef.current, {autoAlpha: 1, duration: 0.3})
+    },
+    {dependencies: [logoLoaded]},
+  )
 
   const shrunkLogo = useCallback(() => {
     const el = logoRef.current
@@ -266,6 +291,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
             height={200}
             className={`${styles.logo} ${styles.desktopLogo}`}
             priority
+            ref={handleLogoRef}
+            onLoad={handleLogoLoad}
           />
         )}
         {(logoMobileUrl || logoUrl) && (
@@ -276,12 +303,22 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
             height={200}
             className={`${styles.logo} ${styles.mobileLogo}`}
             priority
+            ref={handleLogoRef}
+            onLoad={handleLogoLoad}
           />
         )}
       </div>
 
       <nav ref={navRef} className={styles.splashNav}>
-        <button type="button" className={styles.splashNavButton} onClick={onStudioClick}>
+        <button
+          type="button"
+          className={styles.splashNavButton}
+          onClick={() => {
+            const logoAtTop = hasTriggered.current
+            // Hidden in the same frame the header logo appears in its place.
+            if (onStudioClick(logoAtTop) && logoAtTop) gsap.set(logoRef.current, {autoAlpha: 0})
+          }}
+        >
           Studio
         </button>
       </nav>

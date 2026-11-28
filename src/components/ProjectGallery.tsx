@@ -302,7 +302,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   // ── Entrance ───────────────────────────────────────────────
   useGSAP(() => {
-    gsap.to(rootRef.current, {autoAlpha: 1, duration: UI_FADE})
+    gsap.to(rootRef.current, {autoAlpha: 1, duration: 0.2})
   })
 
   // On desktop the description arrives with the title and the images follow.
@@ -345,7 +345,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   }, [mode, placeTitle])
 
   const topBarHidden = !isMobile && currentSlide === 0
-  useFade(titleRef, showTitle && !!mode, 0.25)
+  useFade(titleRef, showTitle && !!mode, 0.2)
   useFade(topBarRef, showNav && !topBarHidden)
   useFade(bottomBarRef, mode === 'desktop' || showNav)
   const showDesc = currentSlide === 0 && descReady

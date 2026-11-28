@@ -29,6 +29,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
 
   const workRef = useRef<HTMLDivElement>(null)
   const studioRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const isSwitching = useRef(false)
   const scrollBeforeStudio = useRef(0)
   const pendingScroll = useRef<{slug: string; top: number} | null>(null)
@@ -163,20 +164,18 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     setIsNavigating(true)
   }
 
-  const showHeader = !hasSplash || !splashActive
-
   return (
     <div className="site">
-      {showHeader && (
-        <Header
-          logoUrl={logoUrl}
-          logoMobileUrl={logoMobileUrl}
-          isStudioView={isStudioView}
-          onToggleView={handleToggleView}
-          isNavigating={isNavigating}
-          shouldFade={returning}
-        />
-      )}
+      <Header
+        ref={headerRef}
+        logoUrl={logoUrl}
+        logoMobileUrl={logoMobileUrl}
+        isStudioView={isStudioView}
+        onToggleView={handleToggleView}
+        isNavigating={isNavigating}
+        shouldFade={returning}
+        concealed={!!hasSplash && splashActive}
+      />
 
       <main className={styles.main}>
         <div
@@ -191,12 +190,18 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
               images={landingImages}
               onLogoShrunk={() => {}}
               onScrolledPast={() => {}}
-              onStudioClick={() => {
-                if (isSwitching.current) return
+              onStudioClick={(logoAtTop) => {
+                if (isSwitching.current) return false
                 isSwitching.current = true
+                // The splash logo at the top is the header logo's exact size
+                // and place, so the two swap in the same frame. A large splash
+                // logo fades out with the work page as the header fades in.
+                if (logoAtTop) gsap.set(headerRef.current, {autoAlpha: 1})
+                else gsap.fromTo(headerRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: VIEW_CROSSFADE})
                 // Drop the splash once the Studio view covers it.
                 afterStudioShown.current = () => setSplashActive(false)
                 setView(true)
+                return true
               }}
             />
           )}
