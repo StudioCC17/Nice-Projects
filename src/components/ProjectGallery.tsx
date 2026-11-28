@@ -81,7 +81,7 @@ const CROSSFADE_OUT = 0.45 // the slide being left, all its images together
 const FADE_IN = 0.45 // each image of the arriving slide, overlapping it...
 const FADE_STAGGER = 0.15 // ...one after another
 const FADE_IN_DESC = 0.5 // the description, alongside the title
-const FIRST_IMAGE_DELAY = 0.3 // on opening a project, after the title and description
+const FIRST_IMAGE_DELAY = 0.1 // on opening a project, after the title and description
 const SLIDE_EASE = 'sine.inOut'
 const UI_FADE = 0.3
 
@@ -345,7 +345,9 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     return () => window.removeEventListener('resize', placeTitle)
   }, [mode, placeTitle])
 
-  useFade(titleRef, showTitle && !!mode, 0.2)
+  // Desktop: the title shows whenever the first slide does, including on
+  // coming back round to it. Mobile: a title screen that clears after 2s.
+  useFade(titleRef, isMobile ? showTitle && !!mode : mode === 'desktop' && currentSlide === 0, 0.2)
   useFade(topBarRef, showNav)
   // On desktop the first slide already shows the title large.
   useFade(topBarTitleRef, isMobile || currentSlide !== 0)
@@ -370,7 +372,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 0.9
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 0.4
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
@@ -578,6 +580,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
                     <img
                       src={urlFor(img.image).width(1400).auto('format').url()}
                       alt={img.alt ?? title}
+                      fetchPriority={index === 0 ? 'high' : undefined}
                       className={styles.slideImage}
                     />
                     {index === 0 && imgIndex === 0 && photographer && (
@@ -605,6 +608,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
                   <img
                     src={urlFor(img.image).width(800).auto('format').url()}
                     alt={img.alt ?? title}
+                    fetchPriority={index === 0 ? 'high' : undefined}
                     className={styles.slideImage}
                   />
                   {index === 0 && imgIndex === 0 && photographer && (
