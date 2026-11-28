@@ -53,6 +53,12 @@ export function Header({
     el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
   }, [])
 
+  // The Studio view scrolls in its own layer, not the window.
+  const scrollToTop = () => {
+    const target = isStudioView ? document.querySelector('[data-studio-scroll]') : window
+    target?.scrollTo({top: 0, behavior: 'smooth'})
+  }
+
   useGSAP(
     () => {
       if (isNavigating) {
@@ -81,8 +87,8 @@ export function Header({
             className={`${styles.logo} ${styles.desktopLogo}`}
             priority
             onLoad={handleLogoLoad}
-            onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
-            style={{cursor: 'pointer'}}
+            onClick={scrollToTop}
+            data-pointer
           />
         )}
         {(logoMobileUrl || logoUrl) && (
@@ -95,8 +101,8 @@ export function Header({
             className={`${styles.logo} ${styles.mobileLogo}`}
             priority
             onLoad={handleLogoLoad}
-            onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
-            style={{cursor: 'pointer'}}
+            onClick={scrollToTop}
+            data-pointer
           />
         )}
       </div>

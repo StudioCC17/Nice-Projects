@@ -368,7 +368,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 1.6
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 0.9
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return

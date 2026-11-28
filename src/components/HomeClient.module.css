@@ -23,6 +23,7 @@
   background: var(--color-bg);
   z-index: 50;
   overflow-y: auto;
+  overscroll-behavior: none;
   opacity: 0;
   pointer-events: none;
 }

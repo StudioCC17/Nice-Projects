@@ -213,6 +213,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
 
         <div
           ref={studioRef}
+          data-studio-scroll
           className={`${styles.studioOverlay} ${isStudioView ? styles.active : ''}`}
           aria-hidden={!isStudioView || undefined}
         >
