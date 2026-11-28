@@ -249,7 +249,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
   const triggerShrink = useCallback(() => {
     if (hasTriggered.current) return
     hasTriggered.current = true
-    gsap.to(logoRef.current, {...shrunkLogo(), duration: 0.5, delay: 0.1})
+    gsap.to(logoRef.current, {...shrunkLogo(), duration: 0.9, delay: 0.1})
     onLogoShrunk()
   }, [onLogoShrunk, shrunkLogo])
 
