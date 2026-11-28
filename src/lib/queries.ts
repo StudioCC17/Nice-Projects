@@ -94,6 +94,7 @@ export const SETTINGS_QUERY = defineQuery(`
       asset-> {
         _id,
         url,
+        originalFilename,
         metadata { dimensions }
       }
     },
@@ -101,14 +102,15 @@ export const SETTINGS_QUERY = defineQuery(`
       asset-> {
         _id,
         url,
+        originalFilename,
         metadata { dimensions }
       }
     }
   }
 `)
 
-// Layouts of gallery slides of two or three images, used for the homepage
-// splash (filled there with images from the homepage pool).
+// Gallery slides of two or three images. The homepage splash shows the one
+// a pool image appears on, exactly as in the gallery.
 export const SPLASH_SLIDES_QUERY = defineQuery(`
   *[_type == "project" && defined(slug.current) && count(gallery) > 0]
     .gallery[count(images) >= 2 && count(images) <= 3] {
@@ -117,6 +119,9 @@ export const SPLASH_SLIDES_QUERY = defineQuery(`
         y,
         width,
         zIndex,
+        "ref": image.asset._ref,
+        "url": image.asset->url,
+        "filename": image.asset->originalFilename,
         "dimensions": image.asset->metadata.dimensions { width, height }
       }
     }

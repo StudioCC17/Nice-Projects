@@ -3,7 +3,7 @@ import type {Metadata} from 'next'
 import {sanityFetch} from '@/lib/sanity'
 import {HOMEPAGE_QUERY, SETTINGS_QUERY, SPLASH_SLIDES_QUERY, STUDIO_QUERY} from '@/lib/queries'
 import {HomeClient} from '@/components/HomeClient'
-import type {SplashLayout} from '@/components/LandingSplash'
+import type {SplashSlide} from '@/components/LandingSplash'
 
 // Images darker than this (average luminance, 0–255) make the logo hard to
 // read on the splash, so they're left out of it.
@@ -51,35 +51,60 @@ type SlideResult = {
     y?: number
     width?: number
     zIndex?: number
+    ref?: string
+    url?: string
+    filename?: string
     dimensions?: {width?: number; height?: number}
   }>
 }
 
-// Layouts of gallery slides with real contrast in size (the largest image at
-// least twice the area of the smallest). The splash fills them with pool
-// images, so only positions, sizes and shapes are sent.
-const MIN_SIZE_CONTRAST = 2
+type PoolAsset = {asset?: {_id?: string; url?: string; originalFilename?: string}}
 
-function toSplashLayouts(slides: SlideResult[] | null): SplashLayout[] {
-  return (slides ?? [])
-    .map((slide) =>
-      (slide?.images ?? []).flatMap((img) => {
-        const {width = 0, height = 0} = img.dimensions ?? {}
-        if (!width || !height || img.width == null) return []
-        return [{
-          x: img.x ?? 0,
-          y: img.y ?? 0,
-          w: img.width,
-          z: img.zIndex ?? 1,
-          aspect: Math.round((width / height) * 1000) / 1000,
-        }]
-      }),
+// The same photo is sometimes uploaded separately for the pool, so a pool
+// image also matches a gallery image with the same original filename
+// (ignoring upload suffixes such as "-scaled" or "-1").
+const sameFile = (name?: string) =>
+  (name ?? '').toLowerCase().replace(/(-scaled|-\d)*\.[a-z]+$/, '')
+
+/**
+ * For each pool image that appears on a gallery slide of two or three images,
+ * that exact slide, provided its images don't overlap (they share the splash
+ * with the logo) and every one of them is light enough for the logo.
+ */
+async function poolSlides(pool: PoolAsset[] | undefined, slides: SlideResult[] | null): Promise<SplashSlide[]> {
+  const found = new Set<SlideResult>()
+  for (const {asset} of pool ?? []) {
+    if (!asset) continue
+    const slide = (slides ?? []).find((s) =>
+      (s?.images ?? []).some(
+        (img) => img.ref === asset._id || (!!img.filename && sameFile(img.filename) === sameFile(asset.originalFilename)),
+      ),
     )
-    .filter((slots) => {
-      if (slots.length < 2) return false
-      const areas = slots.map((slot) => (slot.w * slot.w) / slot.aspect)
-      return Math.max(...areas) / Math.min(...areas) >= MIN_SIZE_CONTRAST
+    if (slide) found.add(slide)
+  }
+
+  const result: SplashSlide[] = []
+  for (const slide of found) {
+    const images = (slide.images ?? []).flatMap((img) => {
+      const {width = 0, height = 0} = img.dimensions ?? {}
+      if (!img.url || !width || !height || img.width == null) return []
+      return [{src: img.url, x: img.x ?? 0, y: img.y ?? 0, w: img.width, z: img.zIndex ?? 1, aspect: width / height}]
     })
+    if (images.length < 2) continue
+    // Boxes in frame widths (y is percent of the 16:10 frame's height)
+    const boxes = images.map((img) => {
+      const x = img.x / 100
+      const y = img.y / 100 / 1.6
+      const w = img.w / 100
+      return {x, y, r: x + w, b: y + w / img.aspect}
+    })
+    const overlaps = boxes.some((p, i) => boxes.some((q, j) => j > i && p.x < q.r && q.x < p.r && p.y < q.b && q.y < p.b))
+    if (overlaps) continue
+    const levels = await Promise.all(images.map((img) => brightness(img.src)))
+    if (Math.min(...levels) < MIN_SPLASH_BRIGHTNESS) continue
+    result.push(images)
+  }
+  return result
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -103,13 +128,17 @@ export default async function HomePage() {
     brightOnly(settings?.landingImages),
     brightOnly(settings?.curatedPoolImages),
   ])
+  // The same pool HomeClient shows from
+  const pool =
+    settings?.landingMode === 'curated' && curatedPoolImages?.length ? curatedPoolImages : landingImages
+  const splashSlides = await poolSlides(pool, slides as SlideResult[] | null)
 
   return (
     <HomeClient
       settings={settings && {...settings, landingImages, curatedPoolImages}}
       projects={projects}
       studio={studio}
-      splashLayouts={toSplashLayouts(slides as SlideResult[] | null)}
+      splashSlides={splashSlides}
     />
   )
 }
