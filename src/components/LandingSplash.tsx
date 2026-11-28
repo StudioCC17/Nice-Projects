@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
+import {scrollPageTo} from '@/lib/smoothScroll'
 import styles from './LandingSplash.module.css'
 
 /** A gallery slide one of the pool images appears on: each image's place as
@@ -256,10 +257,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
     triggerShrink()
     if (sectionRef.current) {
       const sectionHeight = sectionRef.current.offsetHeight
-      window.scrollTo({
-        top: sectionHeight,
-        behavior: 'smooth',
-      })
+      scrollPageTo(sectionHeight)
     }
   }, [triggerShrink])
 

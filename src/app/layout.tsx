@@ -2,7 +2,9 @@ import type {Metadata} from 'next'
 import {draftMode} from 'next/headers'
 import VisualEditing from './VisualEditingClient'
 import {SanityLive} from '@/lib/sanity'
+import {SmoothScroll} from '@/components/SmoothScroll'
 
+import 'lenis/dist/lenis.css'
 import '@/app/globals.css'
 
 const siteUrl =
@@ -62,6 +64,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
       </head>
       <body>
         {children}
+        <SmoothScroll />
         <SanityLive />
         {dm.isEnabled && <VisualEditing portal />}
       </body>

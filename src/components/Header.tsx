@@ -3,6 +3,7 @@
 import {useCallback, useRef, useState} from 'react'
 import {gsap, useGSAP} from '@/lib/motion'
 import Image from 'next/image'
+import {scrollPageTo} from '@/lib/smoothScroll'
 import styles from './Header.module.css'
 
 interface HeaderProps {
@@ -53,10 +54,10 @@ export function Header({
     el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
   }, [])
 
-  // The Studio view scrolls in its own layer, not the window.
-  const scrollToTop = () => {
-    const target = isStudioView ? document.querySelector('[data-studio-scroll]') : window
-    target?.scrollTo({top: 0, behavior: 'smooth'})
+  // The logo closes the Studio view; on the work page it goes back to the top.
+  const handleLogoClick = () => {
+    if (isStudioView) onToggleView()
+    else scrollPageTo(0)
   }
 
   useGSAP(
@@ -87,7 +88,7 @@ export function Header({
             className={`${styles.logo} ${styles.desktopLogo}`}
             priority
             onLoad={handleLogoLoad}
-            onClick={scrollToTop}
+            onClick={handleLogoClick}
             data-pointer
           />
         )}
@@ -101,7 +102,7 @@ export function Header({
             className={`${styles.logo} ${styles.mobileLogo}`}
             priority
             onLoad={handleLogoLoad}
-            onClick={scrollToTop}
+            onClick={handleLogoClick}
             data-pointer
           />
         )}

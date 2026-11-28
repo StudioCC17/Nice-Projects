@@ -1,7 +1,8 @@
 'use client'
 
-import {useLayoutEffect, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {gsap, useGSAP, EASE_OUT} from '@/lib/motion'
+import {scrollPageTo, startElementScroll} from '@/lib/smoothScroll'
 import {Header} from '@/components/Header'
 import {LandingSplash, type SplashSlide} from '@/components/LandingSplash'
 import {ProjectList} from '@/components/ProjectList'
@@ -31,6 +32,15 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
   const workRef = useRef<HTMLDivElement>(null)
   const studioRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
+
+  // The Studio view scrolls in its own layer, so it gets its own smooth
+  // scroller (the window's skips it).
+  useEffect(() => {
+    const wrapper = studioRef.current
+    const content = wrapper?.firstElementChild
+    if (!wrapper || !(content instanceof HTMLElement)) return
+    return startElementScroll(wrapper, content).stop
+  }, [])
   const isSwitching = useRef(false)
   const scrollBeforeStudio = useRef(0)
   const pendingScroll = useRef<{slug: string; top: number} | null>(null)
@@ -76,7 +86,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
           `[data-project="${CSS.escape(pending.slug)}"]`,
         )
         if (section) {
-          window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - pending.top)
+          scrollPageTo(section.getBoundingClientRect().top + window.scrollY - pending.top, {immediate: true})
         }
       }
       gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4})
@@ -128,7 +138,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
             autoAlpha: 1,
             duration: VIEW_CROSSFADE,
             onComplete: () => {
-              window.scrollTo(0, 0)
+              scrollPageTo(0, {immediate: true})
               afterStudioShown.current?.()
               afterStudioShown.current = null
               isSwitching.current = false
@@ -140,7 +150,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
 
       if (first) return
       if (scrollBeforeStudio.current > 0) {
-        window.scrollTo({top: scrollBeforeStudio.current, behavior: 'instant'})
+        scrollPageTo(scrollBeforeStudio.current, {immediate: true})
       }
       gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: VIEW_CROSSFADE})
       gsap.fromTo(
