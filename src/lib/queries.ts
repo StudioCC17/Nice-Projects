@@ -107,6 +107,21 @@ export const SETTINGS_QUERY = defineQuery(`
   }
 `)
 
+// Gallery slides of two or three images, shown on the homepage splash.
+export const SPLASH_SLIDES_QUERY = defineQuery(`
+  *[_type == "project" && defined(slug.current) && count(gallery) > 0]
+    .gallery[count(images) >= 2 && count(images) <= 3] {
+      images[] {
+        x,
+        y,
+        width,
+        zIndex,
+        "url": image.asset->url,
+        "dimensions": image.asset->metadata.dimensions { width, height }
+      }
+    }
+`)
+
 export const STUDIO_QUERY = defineQuery(`
   *[_type == "studioInfo"][0] {
     headline,

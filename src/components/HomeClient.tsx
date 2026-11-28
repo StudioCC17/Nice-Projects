@@ -3,7 +3,7 @@
 import {useLayoutEffect, useRef, useState} from 'react'
 import {gsap, useGSAP, EASE_OUT} from '@/lib/motion'
 import {Header} from '@/components/Header'
-import {LandingSplash} from '@/components/LandingSplash'
+import {LandingSplash, type SplashSlide} from '@/components/LandingSplash'
 import {ProjectList} from '@/components/ProjectList'
 import {StudioOverlay} from '@/components/StudioOverlay'
 import styles from './HomeClient.module.css'
@@ -15,9 +15,10 @@ interface HomeClientProps {
   projects: any[]
   studio: any
   initialView?: 'work' | 'studio'
+  splashSlides?: SplashSlide[]
 }
 
-export function HomeClient({settings, projects, studio, initialView = 'work'}: HomeClientProps) {
+export function HomeClient({settings, projects, studio, initialView = 'work', splashSlides}: HomeClientProps) {
   // Whether we've come back from a project gallery is only knowable in the
   // browser (sessionStorage), so the first render always matches the server
   // and the layout effect below adjusts state before the first paint.
@@ -188,6 +189,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
               logoUrl={logoUrl}
               logoMobileUrl={logoMobileUrl}
               images={landingImages}
+              slides={splashSlides}
               onLogoShrunk={() => {}}
               onScrolledPast={() => {}}
               onStudioClick={(logoAtTop) => {

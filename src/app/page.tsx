@@ -1,7 +1,42 @@
 import type {Metadata} from 'next'
 import {sanityFetch} from '@/lib/sanity'
-import {HOMEPAGE_QUERY, SETTINGS_QUERY, STUDIO_QUERY} from '@/lib/queries'
+import {HOMEPAGE_QUERY, SETTINGS_QUERY, SPLASH_SLIDES_QUERY, STUDIO_QUERY} from '@/lib/queries'
 import {HomeClient} from '@/components/HomeClient'
+import type {SplashSlide} from '@/components/LandingSplash'
+
+const SANITY_CDN = 'https://cdn.sanity.io/images/'
+
+type SlideResult = {
+  images?: Array<{
+    x?: number
+    y?: number
+    width?: number
+    zIndex?: number
+    url?: string
+    dimensions?: {width?: number; height?: number}
+  }>
+}
+
+// Only what the splash needs, with the CDN prefix dropped, to keep the page
+// light (there are a couple of hundred slides).
+function toSplashSlides(slides: SlideResult[] | null): SplashSlide[] {
+  return (slides ?? [])
+    .map((slide) =>
+      (slide?.images ?? []).flatMap((img) => {
+        const {width = 0, height = 0} = img.dimensions ?? {}
+        if (!img.url || !width || !height || img.width == null) return []
+        return [{
+          src: img.url.replace(SANITY_CDN, ''),
+          x: img.x ?? 0,
+          y: img.y ?? 0,
+          w: img.width,
+          z: img.zIndex ?? 1,
+          aspect: Math.round((width / height) * 1000) / 1000,
+        }]
+      }),
+    )
+    .filter((images) => images.length >= 2)
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const {data: settings} = await sanityFetch({query: SETTINGS_QUERY, stega: false})
@@ -13,11 +48,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [{data: settings}, {data: projects}, {data: studio}] = await Promise.all([
+  const [{data: settings}, {data: projects}, {data: studio}, {data: slides}] = await Promise.all([
     sanityFetch({query: SETTINGS_QUERY}),
     sanityFetch({query: HOMEPAGE_QUERY}),
     sanityFetch({query: STUDIO_QUERY}),
+    sanityFetch({query: SPLASH_SLIDES_QUERY, stega: false}),
   ])
 
-  return <HomeClient settings={settings} projects={projects} studio={studio} />
+  return (
+    <HomeClient
+      settings={settings}
+      projects={projects}
+      studio={studio}
+      splashSlides={toSplashSlides(slides as SlideResult[] | null)}
+    />
+  )
 }

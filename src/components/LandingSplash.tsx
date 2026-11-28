@@ -5,6 +5,13 @@ import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
 import styles from './LandingSplash.module.css'
 
+/** One image of a gallery slide, as laid out in the Studio (percent of a
+ *  16:10 frame; `src` is relative to the Sanity image CDN). */
+export type SplashSlide = Array<{src: string; x: number; y: number; w: number; z: number; aspect: number}>
+
+const SANITY_CDN = 'https://cdn.sanity.io/images/'
+const AUTHORED_ASPECT = 16 / 10 // the Studio's slide frame, as in the gallery
+
 interface LandingSplashProps {
   logoUrl: string
   logoMobileUrl?: string
@@ -20,6 +27,7 @@ interface LandingSplashProps {
       }
     }
   }>
+  slides?: SplashSlide[]
   onLogoShrunk: () => void
   onScrolledPast: () => void
   // Told whether the logo has shrunk to the top; returns whether it switched.
@@ -30,7 +38,7 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min
 }
 
-export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
+export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
@@ -55,14 +63,15 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   const navRef = useRef<HTMLElement>(null)
   const hasTriggered = useRef(false)
 
+  // The group's box in vw/vh, and each image within it in percent of the box.
   const [splash, setSplash] = useState<{
-    image: NonNullable<LandingSplashProps['images']>[number]
+    items: Array<{src: string; left: number; top: number; width: number; z: number}>
     width: number
+    height: number
     top: number
     left: number
   } | null>(null)
-  const randomImage = splash?.image
-  const randomLayout = splash
+  const loadedImages = useRef(new Set<number>())
 
   // Picked on the client only, so the server render and hydration agree.
   useEffect(() => {
@@ -74,10 +83,47 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
       const H = window.innerHeight
       // A window with no size yet (opening, or not on screen) can't be laid out.
       if (!W || !H) return false
-      const image = images[Math.floor(Math.random() * images.length)]
       const mobile = W <= 1024
-      const dims = image.asset.metadata?.dimensions
-      const aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+      const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
+
+      // On larger screens about half of visits show one of the galleries'
+      // own slides (40% two images, 10% three) with its Studio layout;
+      // otherwise a single image from the homepage pool. Phones always show
+      // one image, as the phone gallery does.
+      let items: Array<{src: string; left: number; top: number; width: number; z: number}>
+      let aspect: number
+      const roll = Math.random()
+      const twos = (slides ?? []).filter((sl) => sl.length === 2)
+      const threes = (slides ?? []).filter((sl) => sl.length === 3)
+      const slidePool = mobile || roll >= 0.5 ? [] : roll < 0.1 && threes.length ? threes : twos
+      if (slidePool.length) {
+        const slide = pick(slidePool)
+        // Positions in frame widths: x and width are percent of the frame's
+        // width, y of its height.
+        const boxes = slide.map((img) => {
+          const x = img.x / 100
+          const y = img.y / 100 / AUTHORED_ASPECT
+          const w = img.w / 100
+          return {img, x, y, w, h: w / img.aspect}
+        })
+        const bx = Math.min(...boxes.map((b) => b.x))
+        const by = Math.min(...boxes.map((b) => b.y))
+        const bw = Math.max(...boxes.map((b) => b.x + b.w)) - bx
+        const bh = Math.max(...boxes.map((b) => b.y + b.h)) - by
+        aspect = bw / bh
+        items = boxes.map((b) => ({
+          src: SANITY_CDN + b.img.src,
+          left: ((b.x - bx) / bw) * 100,
+          top: ((b.y - by) / bh) * 100,
+          width: (b.w / bw) * 100,
+          z: b.img.z,
+        }))
+      } else {
+        const image = pick(images)
+        const dims = image.asset.metadata?.dimensions
+        aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+        items = [{src: image.asset.url, left: 0, top: 0, width: 100, z: 1}]
+      }
 
       const padX = 0.03 * W
       const padY = 0.05 * H
@@ -127,9 +173,10 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
 
       // Applied from a timer, not an animation frame: frames don't run in a
       // background tab, which would leave the image out until it's shown.
-      timer = setTimeout(() =>
-        setSplash({image, width: (w / W) * 100, top: (top / H) * 100, left: (left / W) * 100}),
-      )
+      timer = setTimeout(() => {
+        loadedImages.current.clear()
+        setSplash({items, width: (w / W) * 100, height: (h / H) * 100, top: (top / H) * 100, left: (left / W) * 100})
+      })
       return true
     }
 
@@ -142,7 +189,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
       clearTimeout(timer)
       window.removeEventListener('resize', onResize)
     }
-  }, [images])
+  }, [images, slides])
 
   // The logo starts large and centred, fades in, and shrinks to the top of
   // the screen on the first scroll or click. The shrink animates transform
@@ -179,8 +226,10 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   useGSAP(
     () => {
       if (!imageLoaded) return
-      gsap.to(imageRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.2})
-      // The Studio link follows just after the image.
+      // One after another, as in the gallery.
+      const imgs = gsap.utils.toArray<HTMLElement>('img', imageRef.current)
+      gsap.to(imgs, {autoAlpha: 1, duration: 0.35, stagger: 0.3, delay: 1.2})
+      // The Studio link follows just after the first image.
       gsap.to(navRef.current, {autoAlpha: 1, duration: 0.35, delay: 1.35})
     },
     {dependencies: [imageLoaded]},
@@ -253,31 +302,41 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
   return (
     <>
       <div ref={sectionRef} className={styles.splash} onClick={handleClick}>
-       {randomImage && randomLayout && (
+        {splash && (
           <div
             ref={imageRef}
             className={styles.imageWrapper}
             style={{
-              position: 'absolute',
-              width: `${randomLayout.width}vw`,
-              top: `${randomLayout.top}vh`,
-              left: `${randomLayout.left}vw`,
+              width: `${splash.width}vw`,
+              height: `${splash.height}vh`,
+              top: `${splash.top}vh`,
+              left: `${splash.left}vw`,
             }}
           >
-            <img
-              ref={(el) => {
-                if (el?.complete && el.naturalWidth > 0) {
-                  el.decode().then(() => setImageLoaded(true)).catch(() => setImageLoaded(true))
-                }
-              }}
-              src={`${randomImage.asset.url}?w=1200&auto=format`}
-              alt=""
-              className={styles.image}
-              onLoad={(e) => {
-                const img = e.currentTarget
-                img.decode().then(() => setImageLoaded(true)).catch(() => setImageLoaded(true))
-              }}
-            />
+            {splash.items.map((item, i) => {
+              // Shown once every image of the group has loaded.
+              const ready = (el: HTMLImageElement) => {
+                el.decode()
+                  .catch(() => {})
+                  .then(() => {
+                    loadedImages.current.add(i)
+                    if (loadedImages.current.size === splash.items.length) setImageLoaded(true)
+                  })
+              }
+              return (
+                <img
+                  key={item.src}
+                  ref={(el) => {
+                    if (el?.complete && el.naturalWidth > 0) ready(el)
+                  }}
+                  src={`${item.src}?w=1200&auto=format`}
+                  alt=""
+                  className={styles.image}
+                  style={{left: `${item.left}%`, top: `${item.top}%`, width: `${item.width}%`, zIndex: item.z}}
+                  onLoad={(e) => ready(e.currentTarget)}
+                />
+              )
+            })}
           </div>
         )}
       </div>

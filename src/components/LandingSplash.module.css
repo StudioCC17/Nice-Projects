@@ -7,13 +7,16 @@
 }
 
 .imageWrapper {
-  opacity: 0; /* faded in by GSAP once loaded */
+  position: absolute;
 }
 
+/* Placed within the group by LandingSplash.tsx; each fades in with GSAP
+   once the whole group has loaded. */
 .image {
-  width: 100%;
+  position: absolute;
   height: auto;
   display: block;
+  opacity: 0;
 }
 
 /* ── Logo ───────────────────────────────────────────────────── */
