@@ -90,6 +90,12 @@ html {
 
 /* ── Custom Cursors ─────────────────────────────────────────── */
 
+/* The hand-drawn arrow everywhere by default; links, buttons and images use
+   it too, and areas with their own cursor (splash, gallery arrows) override. */
+.site {
+  cursor: var(--cursor-arrow), default;
+}
+
 /* Gallery prev/next zones opt out with data-cursor to keep their arrow cursors. */
 .site a, .site button:not([data-cursor]), .site [role="button"], .site .projectLink, .site [data-pointer] {
   cursor: var(--cursor-arrow), pointer !important;

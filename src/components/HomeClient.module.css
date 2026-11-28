@@ -24,8 +24,6 @@
   z-index: 50;
   overflow-y: auto;
   overscroll-behavior: none;
-  /* The custom arrow everywhere on the Studio page, not just on links */
-  cursor: var(--cursor-arrow), default;
   opacity: 0;
   pointer-events: none;
 }
