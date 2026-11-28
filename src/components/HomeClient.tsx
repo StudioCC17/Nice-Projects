@@ -8,6 +8,8 @@ import {ProjectList} from '@/components/ProjectList'
 import {StudioOverlay} from '@/components/StudioOverlay'
 import styles from './HomeClient.module.css'
 
+const VIEW_CROSSFADE = 0.5 // between Work and Studio
+
 interface HomeClientProps {
   settings: any
   projects: any[]
@@ -87,30 +89,21 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
     window.history.replaceState(null, '', studioView ? '/about' : '/')
   }
 
-  // Fade the current view out, then switch; the effect below brings the
-  // other view in.
+  // Switch straight away; the effect below crossfades the two views.
   const handleToggleView = () => {
     if (isSwitching.current) return
     isSwitching.current = true
-    const leaving = isStudioView ? studioRef.current : workRef.current
-    gsap.to(leaving, {
-      autoAlpha: 0,
-      duration: 0.25,
-      onComplete: () => {
-        isSwitching.current = false
-        if (!isStudioView) {
-          scrollBeforeStudio.current = window.scrollY
-          window.scrollTo(0, 0)
-        }
-        setView(!isStudioView)
-      },
-    })
+    if (!isStudioView) scrollBeforeStudio.current = window.scrollY
+    setView(!isStudioView)
   }
 
-  // Studio (/about): a gentle entrance, each block fading in in turn.
-  // Work: fade back in where the visitor left off. Runs before paint.
-  // The first run only matters when the page opens on /about.
+  // Opening on /about: the Studio blocks fade in. Switching between Work and
+  // Studio: the two views crossfade. The Studio view is an opaque layer over
+  // the work page, so the work page's scroll can change unseen behind it.
+  // Each tween starts from an explicit value, as the .hidden/.active classes
+  // switch at the same moment.
   const isFirstViewRun = useRef(true)
+  const afterStudioShown = useRef<(() => void) | null>(null)
   useGSAP(
     () => {
       const first = isFirstViewRun.current
@@ -118,23 +111,47 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
       const blocks = gsap.utils.toArray<HTMLElement>('[data-reveal]', studioRef.current)
 
       if (isStudioView) {
-        gsap.set(workRef.current, {autoAlpha: 0})
-        gsap.set(studioRef.current, {autoAlpha: 1})
+        if (first) {
+          gsap.set(workRef.current, {autoAlpha: 0})
+          gsap.set(studioRef.current, {autoAlpha: 1})
+          gsap.fromTo(blocks, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.5, ease: EASE_OUT, delay: 0.15})
+          return
+        }
+        gsap.set(blocks, {autoAlpha: 1})
+        gsap.fromTo(workRef.current, {autoAlpha: 1}, {autoAlpha: 0, duration: VIEW_CROSSFADE})
         gsap.fromTo(
-          blocks,
+          studioRef.current,
           {autoAlpha: 0},
-          {autoAlpha: 1, duration: 0.5, ease: EASE_OUT, delay: first ? 0.15 : 0.05},
+          {
+            autoAlpha: 1,
+            duration: VIEW_CROSSFADE,
+            onComplete: () => {
+              window.scrollTo(0, 0)
+              afterStudioShown.current?.()
+              afterStudioShown.current = null
+              isSwitching.current = false
+            },
+          },
         )
         return
       }
 
       if (first) return
-      gsap.set(studioRef.current, {autoAlpha: 0})
-      gsap.set(blocks, {autoAlpha: 0})
       if (scrollBeforeStudio.current > 0) {
         window.scrollTo({top: scrollBeforeStudio.current, behavior: 'instant'})
       }
-      gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3})
+      gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: VIEW_CROSSFADE})
+      gsap.fromTo(
+        studioRef.current,
+        {autoAlpha: 1},
+        {
+          autoAlpha: 0,
+          duration: VIEW_CROSSFADE,
+          onComplete: () => {
+            isSwitching.current = false
+          },
+        },
+      )
     },
     {dependencies: [isStudioView]},
   )
@@ -175,7 +192,10 @@ export function HomeClient({settings, projects, studio, initialView = 'work'}: H
               onLogoShrunk={() => {}}
               onScrolledPast={() => {}}
               onStudioClick={() => {
-                setSplashActive(false)
+                if (isSwitching.current) return
+                isSwitching.current = true
+                // Drop the splash once the Studio view covers it.
+                afterStudioShown.current = () => setSplashActive(false)
                 setView(true)
               }}
             />
