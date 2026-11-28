@@ -9,7 +9,7 @@ import {ProjectList} from '@/components/ProjectList'
 import {StudioOverlay} from '@/components/StudioOverlay'
 import styles from './HomeClient.module.css'
 
-const VIEW_CROSSFADE = 0.5 // between Work and Studio
+const VIEW_CROSSFADE = 0.3 // between Work and Studio
 
 interface HomeClientProps {
   settings: any
