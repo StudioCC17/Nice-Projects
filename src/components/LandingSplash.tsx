@@ -76,17 +76,29 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, onLogoShrunk, onS
       w = Math.min(w, W - padX * 2, (H - padY * 2) * aspect)
       const h = w / aspect
 
-      // Anywhere it fits, but not too close to where the last visit put it.
+      // Anywhere it fits, leaning towards the edges and corners rather than
+      // the middle, and not too close to where the last visit put it.
       let last: {x: number; y: number} | null = null
       try {
         const saved = JSON.parse(localStorage.getItem('splashSpot') || 'null')
         if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) last = saved
       } catch {}
-      let left = 0
-      let top = 0
-      for (let tries = 0; tries < 8; tries++) {
-        left = randomBetween(padX, Math.max(padX, W - w - padX))
-        top = randomBetween(padY, Math.max(padY, H - h - padY))
+      // 0..1, more often near 0 or 1 than near 0.5
+      const towardsEnds = () => {
+        const u = Math.random()
+        return u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u)
+      }
+      const roomX = Math.max(0, W - w - padX * 2)
+      const roomY = Math.max(0, H - h - padY * 2)
+      let left = padX
+      let top = padY
+      for (let tries = 0; tries < 20; tries++) {
+        const fx = towardsEnds()
+        const fy = towardsEnds()
+        left = padX + fx * roomX
+        top = padY + fy * roomY
+        // Central both across and down: try again.
+        if (Math.abs(fx - 0.5) < 0.3 && Math.abs(fy - 0.5) < 0.3) continue
         const x = (left + w / 2) / W
         const y = (top + h / 2) / H
         if (!last || Math.hypot(x - last.x, y - last.y) > 0.25) break
