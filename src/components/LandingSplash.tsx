@@ -97,27 +97,39 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
       const threes = (slides ?? []).filter((sl) => sl.length === 3)
       const slidePool = mobile || roll >= 0.5 ? [] : roll < 0.1 && threes.length ? threes : twos
       if (slidePool.length) {
+        // Exactly as the gallery shows it: the Studio's 16:10 frame at full
+        // window width, centred, moved or scaled down only if an image would
+        // cross the margins (same margins as the gallery).
         const slide = pick(slidePool)
-        // Positions in frame widths: x and width are percent of the frame's
-        // width, y of its height.
+        const gap = Math.max(24, 0.025 * Math.min(W, H))
+        const gapY = Math.max(gap, 64)
+        const frameTop = (H - W / AUTHORED_ASPECT) / 2
         const boxes = slide.map((img) => {
-          const x = img.x / 100
-          const y = img.y / 100 / AUTHORED_ASPECT
-          const w = img.w / 100
-          return {img, x, y, w, h: w / img.aspect}
+          const w = (img.w / 100) * W
+          return {img, x: (img.x / 100) * W, y: frameTop + (img.y / 100) * (W / AUTHORED_ASPECT), w, h: w / img.aspect}
         })
         const bx = Math.min(...boxes.map((b) => b.x))
         const by = Math.min(...boxes.map((b) => b.y))
         const bw = Math.max(...boxes.map((b) => b.x + b.w)) - bx
         const bh = Math.max(...boxes.map((b) => b.y + b.h)) - by
-        aspect = bw / bh
-        items = boxes.map((b) => ({
+        const scale = Math.min(1, (W - 2 * gap) / bw, (H - 2 * gapY) / bh)
+        const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
+        const gw = bw * scale
+        const gh = bh * scale
+        const gl = clamp(bx + (bw - gw) / 2, gap, W - gap - gw)
+        const gt = clamp(by + (bh - gh) / 2, gapY, H - gapY - gh)
+        const groupItems = boxes.map((b) => ({
           src: SANITY_CDN + b.img.src,
           left: ((b.x - bx) / bw) * 100,
           top: ((b.y - by) / bh) * 100,
           width: (b.w / bw) * 100,
           z: b.img.z,
         }))
+        timer = setTimeout(() => {
+          loadedImages.current.clear()
+          setSplash({items: groupItems, width: (gw / W) * 100, height: (gh / H) * 100, top: (gt / H) * 100, left: (gl / W) * 100})
+        })
+        return true
       } else {
         const image = pick(images)
         const dims = image.asset.metadata?.dimensions

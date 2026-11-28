@@ -17,8 +17,11 @@ type SlideResult = {
   }>
 }
 
-// Only what the splash needs, with the CDN prefix dropped, to keep the page
-// light (there are a couple of hundred slides).
+// Only slides with real contrast in size (the largest image at least twice
+// the area of the smallest), and only what the splash needs, with the CDN
+// prefix dropped, to keep the page light.
+const MIN_SIZE_CONTRAST = 2
+
 function toSplashSlides(slides: SlideResult[] | null): SplashSlide[] {
   return (slides ?? [])
     .map((slide) =>
@@ -35,7 +38,11 @@ function toSplashSlides(slides: SlideResult[] | null): SplashSlide[] {
         }]
       }),
     )
-    .filter((images) => images.length >= 2)
+    .filter((images) => {
+      if (images.length < 2) return false
+      const areas = images.map((img) => (img.w * img.w) / img.aspect)
+      return Math.max(...areas) / Math.min(...areas) >= MIN_SIZE_CONTRAST
+    })
 }
 
 export async function generateMetadata(): Promise<Metadata> {
