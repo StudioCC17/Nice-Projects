@@ -5,11 +5,9 @@ import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
 import styles from './LandingSplash.module.css'
 
-/** One image of a gallery slide, as laid out in the Studio (percent of a
- *  16:10 frame; `src` is relative to the Sanity image CDN). */
-export type SplashSlide = Array<{src: string; x: number; y: number; w: number; z: number; aspect: number}>
-
-const SANITY_CDN = 'https://cdn.sanity.io/images/'
+/** The layout of a gallery slide: each image's place as set in the Studio
+ *  (percent of a 16:10 frame) and its shape. */
+export type SplashLayout = Array<{x: number; y: number; w: number; z: number; aspect: number}>
 const AUTHORED_ASPECT = 16 / 10 // the Studio's slide frame, as in the gallery
 
 interface LandingSplashProps {
@@ -27,7 +25,7 @@ interface LandingSplashProps {
       }
     }
   }>
-  slides?: SplashSlide[]
+  layouts?: SplashLayout[]
   onLogoShrunk: () => void
   onScrolledPast: () => void
   // Told whether the logo has shrunk to the top; returns whether it switched.
@@ -38,7 +36,7 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min
 }
 
-export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
+export function LandingSplash({logoUrl, logoMobileUrl, images, layouts, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
@@ -86,27 +84,48 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
       const mobile = W <= 1024
       const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
 
-      // On larger screens about half of visits show one of the galleries'
-      // own slides (40% two images, 10% three) with its Studio layout;
-      // otherwise a single image from the homepage pool. Phones always show
-      // one image, as the phone gallery does.
+      // On larger screens most visits show a group (55% two images, 20%
+      // three): the layout of one of the galleries' slides, filled with pool
+      // images of the same shapes. Otherwise a single pool image. Phones
+      // always show one image, as the phone gallery does.
       let items: Array<{src: string; left: number; top: number; width: number; z: number}>
       let aspect: number
+      const aspectOf = (img: (typeof images)[number]) => {
+        const dims = img.asset.metadata?.dimensions
+        return dims && dims.height > 0 ? dims.width / dims.height : 1
+      }
+      const isPortrait = (a: number) => a < 1
       const roll = Math.random()
-      const twos = (slides ?? []).filter((sl) => sl.length === 2)
-      const threes = (slides ?? []).filter((sl) => sl.length === 3)
-      const slidePool = mobile || roll >= 0.5 ? [] : roll < 0.1 && threes.length ? threes : twos
-      if (slidePool.length) {
-        // Exactly as the gallery shows it: the Studio's 16:10 frame at full
-        // window width, centred, moved or scaled down only if an image would
-        // cross the margins (same margins as the gallery).
-        const slide = pick(slidePool)
+      const twos = (layouts ?? []).filter((l) => l.length === 2)
+      const threes = (layouts ?? []).filter((l) => l.length === 3)
+      const candidates = mobile || roll >= 0.75 ? [] : roll < 0.2 && threes.length ? threes : twos
+
+      // A random layout whose slots can all be filled with different pool
+      // images of the right shape.
+      let group: Array<{slot: SplashLayout[number]; img: (typeof images)[number]}> | null = null
+      for (const layout of [...candidates].sort(() => Math.random() - 0.5)) {
+        const free = [...images].sort(() => Math.random() - 0.5)
+        const filled = layout.map((slot) => {
+          const i = free.findIndex((img) => isPortrait(aspectOf(img)) === isPortrait(slot.aspect))
+          return i < 0 ? null : {slot, img: free.splice(i, 1)[0]}
+        })
+        if (filled.every(Boolean)) {
+          group = filled as NonNullable<(typeof filled)[number]>[]
+          break
+        }
+      }
+
+      if (group) {
+        // Placed exactly as the gallery places a slide: the Studio's 16:10
+        // frame at full window width, centred, moved or scaled down only if
+        // an image would cross the margins (same margins as the gallery).
+        // Each image keeps its slot's place and width, at its own shape.
         const gap = Math.max(24, 0.025 * Math.min(W, H))
         const gapY = Math.max(gap, 64)
         const frameTop = (H - W / AUTHORED_ASPECT) / 2
-        const boxes = slide.map((img) => {
-          const w = (img.w / 100) * W
-          return {img, x: (img.x / 100) * W, y: frameTop + (img.y / 100) * (W / AUTHORED_ASPECT), w, h: w / img.aspect}
+        const boxes = group.map(({slot, img}) => {
+          const w = (slot.w / 100) * W
+          return {img, z: slot.z, x: (slot.x / 100) * W, y: frameTop + (slot.y / 100) * (W / AUTHORED_ASPECT), w, h: w / aspectOf(img)}
         })
         const bx = Math.min(...boxes.map((b) => b.x))
         const by = Math.min(...boxes.map((b) => b.y))
@@ -119,11 +138,11 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
         const gl = clamp(bx + (bw - gw) / 2, gap, W - gap - gw)
         const gt = clamp(by + (bh - gh) / 2, gapY, H - gapY - gh)
         const groupItems = boxes.map((b) => ({
-          src: SANITY_CDN + b.img.src,
+          src: b.img.asset.url,
           left: ((b.x - bx) / bw) * 100,
           top: ((b.y - by) / bh) * 100,
           width: (b.w / bw) * 100,
-          z: b.img.z,
+          z: b.z,
         }))
         timer = setTimeout(() => {
           loadedImages.current.clear()
@@ -132,8 +151,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
         return true
       } else {
         const image = pick(images)
-        const dims = image.asset.metadata?.dimensions
-        aspect = dims && dims.height > 0 ? dims.width / dims.height : 1
+        aspect = aspectOf(image)
         items = [{src: image.asset.url, left: 0, top: 0, width: 100, z: 1}]
       }
 
@@ -201,7 +219,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
       clearTimeout(timer)
       window.removeEventListener('resize', onResize)
     }
-  }, [images, slides])
+  }, [images, layouts])
 
   // The logo starts large and centred, fades in, and shrinks to the top of
   // the screen on the first scroll or click. The shrink animates transform
