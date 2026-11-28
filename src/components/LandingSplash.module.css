@@ -23,7 +23,7 @@
 
 .logoWrapper {
   position: fixed;
-  top: 50%;
+  top: 46%; /* a little above centre, where it looks centred */
   left: 50%;
   width: 67vw;                    /* desktop default */
   transform: translate(-50%, -50%);
@@ -72,5 +72,5 @@
   .desktopLogo { display: none; }
   .mobileLogo { display: block; }
 
-  .logoWrapper { width: 80vw; }
+  .logoWrapper { width: 80vw; top: 47.5%; }
 }

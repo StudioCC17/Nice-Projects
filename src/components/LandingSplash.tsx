@@ -223,7 +223,9 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
     // Same sizes as before: 67vw → 40vw on desktop, 80vw → 60vw on mobile
     const scale = mobile ? 60 / 80 : 40 / 67
     const height = el?.offsetHeight ?? 0
-    return {scale, y: 10 - window.innerHeight / 2 + height / 2}
+    // Up from where it starts (a little above centre) to 10px from the top.
+    const top = el ? parseFloat(getComputedStyle(el).top) : window.innerHeight / 2
+    return {scale, y: 10 - top + height / 2}
   }, [])
 
   useEffect(() => {
