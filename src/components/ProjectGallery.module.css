@@ -168,7 +168,7 @@
 /* ── Photo Credit ───────────────────────────────────────────── */
 
 .photoCredit {
-  font-size: 14px;
+  font-size: var(--text-caption);
   color: var(--color-red);
   text-align: right;
   padding-top: 3px;
@@ -213,14 +213,16 @@
 
 .press {
   margin-top: 20px;
+  /* Set like the photo credit; the right padding keeps it a neat block */
+  padding-right: 15%;
   font-family: var(--font-body);
-  font-size: var(--text-body-sm);
-  line-height: 1.6;
+  font-size: var(--text-caption);
+  line-height: 1.4;
 }
 
 .pressLabel {
   font-family: var(--font-body);
-  font-size: var(--text-body-sm);
+  font-size: inherit;
 }
 
 .pressLink {
@@ -317,9 +319,10 @@
 }
 
 .infoOverlayPress {
+  padding-right: 10%;
   font-family: var(--font-body);
-  font-size: var(--text-body-sm);
-  line-height: 1.6;
+  font-size: var(--text-caption);
+  line-height: 1.4;
 }
 
 /* ── Tablet ─────────────────────────────────────────────────── */
