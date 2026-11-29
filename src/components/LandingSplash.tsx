@@ -217,24 +217,42 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
     {dependencies: [logoLoaded]},
   )
 
-  const shrunkLogo = useCallback(() => {
+  // The shrink is a 0 → 1 progress. Each frame measures where the logo starts
+  // and where the header logo sits (the shrunk logo lands exactly on it), so
+  // a change mid-animation (window resize, a phone's address bar, the logo
+  // loading late) is followed smoothly rather than ending in the wrong place.
+  const shrink = useRef({progress: 0})
+  const applyShrink = useCallback(() => {
     const el = logoRef.current
+    if (!el) return
+    const width = el.offsetWidth
+    const height = el.offsetHeight
+    const top = parseFloat(getComputedStyle(el).top)
+    const target = [...document.querySelectorAll<HTMLImageElement>('header img')]
+      .find((img) => img.getClientRects().length)
+      ?.getBoundingClientRect()
+    // Fallback: the header logo's CSS sizes (40vw desktop, 60vw mobile) and top
     const mobile = window.innerWidth <= 1024
-    // Same sizes as before: 67vw → 40vw on desktop, 80vw → 60vw on mobile
-    const scale = mobile ? 60 / 80 : 40 / 67
-    const height = el?.offsetHeight ?? 0
-    // Up from where it starts (a little above centre) to 10px from the top.
-    const top = el ? parseFloat(getComputedStyle(el).top) : window.innerHeight / 2
-    return {scale, y: 10 - top + height / 2}
+    const scale = target && width ? target.width / width : mobile ? 60 / 80 : 40 / 67
+    const targetTop = target ? target.top : 10
+    // Scaling is from the top edge, which starts at top - height / 2.
+    const p = shrink.current.progress
+    gsap.set(el, {scale: 1 + (scale - 1) * p, y: (targetTop - top + height / 2) * p})
   }, [])
 
   useEffect(() => {
-    const onResize = () => {
-      if (hasTriggered.current) gsap.set(logoRef.current, shrunkLogo())
+    const el = logoRef.current
+    window.addEventListener('resize', applyShrink)
+    window.visualViewport?.addEventListener('resize', applyShrink)
+    // The logo's height changes when its image loads.
+    const observer = new ResizeObserver(applyShrink)
+    if (el) observer.observe(el)
+    return () => {
+      window.removeEventListener('resize', applyShrink)
+      window.visualViewport?.removeEventListener('resize', applyShrink)
+      observer.disconnect()
     }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [shrunkLogo])
+  }, [applyShrink])
 
   useGSAP(
     () => {
@@ -251,9 +269,9 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
   const triggerShrink = useCallback(() => {
     if (hasTriggered.current) return
     hasTriggered.current = true
-    gsap.to(logoRef.current, {...shrunkLogo(), duration: 0.9, delay: 0.1})
+    gsap.to(shrink.current, {progress: 1, duration: 0.9, delay: 0.1, onUpdate: applyShrink})
     onLogoShrunk()
-  }, [onLogoShrunk, shrunkLogo])
+  }, [onLogoShrunk, applyShrink])
 
   const handleClick = useCallback(() => {
     triggerShrink()
@@ -278,6 +296,9 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
     }
 
     window.addEventListener('scroll', handleScroll, {passive: true})
+    // A scroll before this listener existed (while the page was loading)
+    // still counts.
+    handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
   }, [triggerShrink, onScrolledPast])
 
