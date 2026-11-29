@@ -1,6 +1,6 @@
 'use client'
 
-import {useCallback, useEffect, useRef, useState} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
 import {scrollPageTo} from '@/lib/smoothScroll'
@@ -27,6 +27,10 @@ interface LandingSplashProps {
     }
   }>
   slides?: SplashSlide[]
+  // Coming back to the homepage scrolled down: start with the logo at the top
+  startShrunk?: boolean
+  // The Studio view is showing: scrolling there doesn't shrink the logo
+  paused?: boolean
   onLogoShrunk: () => void
   onScrolledPast: () => void
   // Told whether the logo has shrunk to the top; returns whether it switched.
@@ -37,7 +41,7 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min
 }
 
-export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
+export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShrunk, paused, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
@@ -266,8 +270,21 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
     {dependencies: [imageLoaded]},
   )
 
+  const pausedRef = useRef(paused)
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
+
+  useLayoutEffect(() => {
+    if (!startShrunk || hasTriggered.current) return
+    hasTriggered.current = true
+    shrink.current.progress = 1
+    applyShrink()
+    onLogoShrunk()
+  }, [startShrunk, applyShrink, onLogoShrunk])
+
   const triggerShrink = useCallback(() => {
-    if (hasTriggered.current) return
+    if (hasTriggered.current || pausedRef.current) return
     hasTriggered.current = true
     gsap.to(shrink.current, {progress: 1, duration: 0.9, delay: 0.1, onUpdate: applyShrink})
     onLogoShrunk()
@@ -404,9 +421,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, onLogoShr
           type="button"
           className={styles.splashNavButton}
           onClick={() => {
-            const logoAtTop = hasTriggered.current
-            // Hidden in the same frame the header logo appears in its place.
-            if (onStudioClick(logoAtTop) && logoAtTop) gsap.set(logoRef.current, {autoAlpha: 0})
+            // At the top, the header logo appears over it in the same frame.
+            onStudioClick(hasTriggered.current)
           }}
         >
           Studio

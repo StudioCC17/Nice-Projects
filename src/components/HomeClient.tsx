@@ -27,7 +27,9 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
 
   const [isStudioView, setIsStudioView] = useState(initialView === 'studio')
   const [isNavigating, setIsNavigating] = useState(false)
-  const [splashActive, setSplashActive] = useState(initialView === 'work')
+  // Whether the splash logo has shrunk to the top, where it matches the
+  // header logo exactly
+  const logoShrunk = useRef(false)
 
   const workRef = useRef<HTMLDivElement>(null)
   const studioRef = useRef<HTMLDivElement>(null)
@@ -70,11 +72,10 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
     // server/client mismatch, so state is corrected here, before first paint.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReturning(true)
-    setSplashActive(false)
   }, [])
 
-  // Once the splash has been removed from the layout, scroll so the project
-  // that was clicked sits where it was on screen, then fade the page in.
+  // Scroll so the project that was clicked sits where it was on screen, then
+  // fade the page in.
   // Both happen before the first paint, so there's no jump.
   useGSAP(
     () => {
@@ -115,7 +116,6 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
   // Each tween starts from an explicit value, as the .hidden/.active classes
   // switch at the same moment.
   const isFirstViewRun = useRef(true)
-  const afterStudioShown = useRef<(() => void) | null>(null)
   useGSAP(
     () => {
       const first = isFirstViewRun.current
@@ -139,8 +139,6 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
             duration: VIEW_CROSSFADE,
             onComplete: () => {
               scrollPageTo(0, {immediate: true})
-              afterStudioShown.current?.()
-              afterStudioShown.current = null
               isSwitching.current = false
             },
           },
@@ -151,6 +149,26 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
       if (first) return
       if (scrollBeforeStudio.current > 0) {
         scrollPageTo(scrollBeforeStudio.current, {immediate: true})
+      }
+      // Back on the work page the splash shows the logo and Studio link, so
+      // the header goes. If the splash logo is at the top it's identical to
+      // the header logo: only the header's Work link fades, then the two
+      // logos swap in one frame. Otherwise the header fades out.
+      const header = headerRef.current
+      const headerNav = header?.querySelector('nav')
+      if (hasSplash && header) {
+        if (logoShrunk.current) {
+          gsap.fromTo(headerNav ?? [], {autoAlpha: 1}, {
+            autoAlpha: 0,
+            duration: VIEW_CROSSFADE,
+            onComplete: () => {
+              gsap.set(header, {autoAlpha: 0})
+              gsap.set(headerNav ?? [], {autoAlpha: 1})
+            },
+          })
+        } else {
+          gsap.fromTo(header, {autoAlpha: 1}, {autoAlpha: 0, duration: VIEW_CROSSFADE})
+        }
       }
       gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: VIEW_CROSSFADE})
       gsap.fromTo(
@@ -184,8 +202,8 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
         isStudioView={isStudioView}
         onToggleView={handleToggleView}
         isNavigating={isNavigating}
-        shouldFade={returning}
-        concealed={!!hasSplash && splashActive}
+        shouldFade={returning && !hasSplash}
+        concealed={!!hasSplash && !isStudioView}
       />
 
       <main className={styles.main}>
@@ -194,24 +212,27 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
           className={`${isStudioView ? styles.hidden : ''} ${isNavigating ? styles.navigating : ''}`}
           aria-hidden={isStudioView || undefined}
         >
-          {hasSplash && splashActive && (
+          {hasSplash && (
             <LandingSplash
               logoUrl={logoUrl}
               logoMobileUrl={logoMobileUrl}
               images={landingImages}
               slides={splashSlides}
-              onLogoShrunk={() => {}}
+              startShrunk={returning}
+              paused={isStudioView}
+              onLogoShrunk={() => {
+                logoShrunk.current = true
+              }}
               onScrolledPast={() => {}}
               onStudioClick={(logoAtTop) => {
                 if (isSwitching.current) return false
                 isSwitching.current = true
+                scrollBeforeStudio.current = window.scrollY
                 // The splash logo at the top is the header logo's exact size
                 // and place, so the two swap in the same frame. A large splash
                 // logo fades out with the work page as the header fades in.
                 if (logoAtTop) gsap.set(headerRef.current, {autoAlpha: 1})
                 else gsap.fromTo(headerRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: VIEW_CROSSFADE})
-                // Drop the splash once the Studio view covers it.
-                afterStudioShown.current = () => setSplashActive(false)
                 setView(true)
                 return true
               }}
