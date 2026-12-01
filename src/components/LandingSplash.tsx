@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
-import {scrollPageTo} from '@/lib/smoothScroll'
+import {glideToTop, scrollPageTo} from '@/lib/smoothScroll'
 import styles from './LandingSplash.module.css'
 
 /** A gallery slide one of the pool images appears on: each image's place as
@@ -65,6 +65,9 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   const imageRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const hasTriggered = useRef(false)
+  // Once at the top, the logo takes you back to the top of the page.
+  const [shrunkHere, setLogoAtTop] = useState(false)
+  const logoAtTop = shrunkHere || !!startShrunk
 
   // The group's box in vw/vh, and each image within it in percent of the box.
   const [splash, setSplash] = useState<{
@@ -287,6 +290,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
     if (hasTriggered.current || pausedRef.current) return
     hasTriggered.current = true
     gsap.to(shrink.current, {progress: 1, duration: 0.9, delay: 0.1, onUpdate: applyShrink})
+    setLogoAtTop(true)
     onLogoShrunk()
   }, [onLogoShrunk, applyShrink])
 
@@ -389,7 +393,14 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
         )}
       </div>
 
-      <div ref={logoRef} className={styles.logoWrapper}>
+      <div
+        ref={logoRef}
+        className={styles.logoWrapper}
+        // Clicks pass through to the splash while the logo is large.
+        style={logoAtTop ? {pointerEvents: 'auto'} : undefined}
+        data-pointer={logoAtTop || undefined}
+        onClick={logoAtTop ? glideToTop : undefined}
+      >
         {logoUrl && (
           <Image
             src={logoUrl}

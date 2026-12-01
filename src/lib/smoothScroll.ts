@@ -56,3 +56,17 @@ export function scrollPageTo(top: number, {immediate = false} = {}) {
   }
   else window.scrollTo({top, behavior: immediate ? 'instant' : 'smooth'})
 }
+
+/** A gentle glide back to the top of the page: eased in and out, a little
+ *  longer the further down you are (0.8–1.6s). */
+export function glideToTop() {
+  const duration = Math.min(1.6, 0.8 + window.scrollY / 8000)
+  if (page) {
+    page.resize()
+    page.scrollTo(0, {
+      duration,
+      easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+      force: true,
+    })
+  } else window.scrollTo({top: 0, behavior: 'smooth'})
+}

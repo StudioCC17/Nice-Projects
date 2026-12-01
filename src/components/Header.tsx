@@ -3,7 +3,7 @@
 import {useCallback, useRef, useState} from 'react'
 import {gsap, useGSAP} from '@/lib/motion'
 import Image from 'next/image'
-import {scrollPageTo} from '@/lib/smoothScroll'
+import {glideToTop} from '@/lib/smoothScroll'
 import styles from './Header.module.css'
 
 interface HeaderProps {
@@ -57,7 +57,7 @@ export function Header({
   // The logo closes the Studio view; on the work page it goes back to the top.
   const handleLogoClick = () => {
     if (isStudioView) onToggleView()
-    else scrollPageTo(0)
+    else glideToTop()
   }
 
   useGSAP(
