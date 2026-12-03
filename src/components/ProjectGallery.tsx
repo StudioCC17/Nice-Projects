@@ -449,6 +449,26 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
     transitionToSlide(currentSlide > 0 ? currentSlide - 1 : totalViews - 1)
   }, [currentSlide, totalViews, transitionToSlide])
 
+  // Touch: a sideways swipe changes slide (left for the next, right for the
+  // previous). A mostly vertical or short movement is left alone, so taps
+  // on either half still work as before.
+  const touchStart = useRef<{x: number; y: number} | null>(null)
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    touchStart.current = e.touches.length === 1 ? {x: t.clientX, y: t.clientY} : null
+  }
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current
+    touchStart.current = null
+    const t = e.changedTouches[0]
+    if (!start || !t) return
+    const dx = t.clientX - start.x
+    const dy = t.clientY - start.y
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return
+    if (dx < 0) goToNext()
+    else goToPrev()
+  }
+
   const exitGallery = useCallback(
     (destination: string) => {
       if (isExiting.current) return
@@ -554,7 +574,15 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       </header>
 
       {/* ── Slide Area ──────────────────────────────────────── */}
-      <div ref={slideAreaRef} className={styles.slideArea}>
+      <div
+        ref={slideAreaRef}
+        className={styles.slideArea}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          touchStart.current = null
+        }}
+      >
         <div ref={titleRef} className={styles.titleSplash}>
           <h3 className={styles.titleSplashText}>
             {title.trim().split(/\s+/).map((word, i) => (
