@@ -5,7 +5,7 @@
 
 .overlay {
   padding: 0 var(--page-padding);
-  padding-top: 15vh;
+  padding-top: max(15vh, 110px); /* clear of the logo on short, wide screens */
   padding-bottom: 10vh;
 }
 
@@ -159,10 +159,14 @@
 
 /* ── Responsive ─────────────────────────────────────────────── */
 
-@media (max-width: 768px) {
+/* Clear of the stacked logo, which only upright screens use */
+@media (max-width: 768px) and (orientation: portrait) {
   .overlay {
     padding-top: 160px;
   }
+}
+
+@media (max-width: 768px) {
 
   .topSection {
     grid-template-columns: 1fr;

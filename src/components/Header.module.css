@@ -48,7 +48,9 @@
   display: none;
 }
 
-@media (max-width: 1024px) {
+/* The stacked logo is for upright phones and tablets; turned sideways they
+   have room for the one-line logo. */
+@media (max-width: 1024px) and (orientation: portrait) {
   .desktopLogo {
     display: none;
   }

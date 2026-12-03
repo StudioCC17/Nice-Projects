@@ -267,6 +267,7 @@
   z-index: 999;
   background: var(--color-bg);
   overflow-y: auto;
+  overscroll-behavior: none; /* no bounce at the top or bottom */
   padding: 0 5vw calc(env(safe-area-inset-bottom));
   opacity: 0;
 }
@@ -364,12 +365,21 @@
     object-fit: contain;
   }
 
+  /* Sideways phones are short: leave room for the bars and the credit */
+  @media (orientation: landscape) {
+    .slideMobile .slideImage {
+      max-height: min(72dvh, calc(100dvh - 190px));
+    }
+  }
+
   .titleSplash {
     padding-bottom: 0;
   }
 
   .titleSplashText {
     font-size: 12vw;
+    /* sideways phones: sized by height too, so it stays on one line */
+    font-size: min(12vw, 16dvh);
     letter-spacing: 1px;
     padding: 0 10vw;
   }

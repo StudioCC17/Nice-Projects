@@ -68,7 +68,8 @@
 
 /* ── Tablet & Mobile ────────────────────────────────────────── */
 
-@media (max-width: 1024px) {
+/* Upright phones and tablets; turned sideways they use the one-line logo */
+@media (max-width: 1024px) and (orientation: portrait) {
   .desktopLogo { display: none; }
   .mobileLogo { display: block; }
 
