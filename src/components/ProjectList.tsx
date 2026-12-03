@@ -202,7 +202,11 @@ function ProjectImage({
     el.dataset.revealed = 'true'
     el.decode()
       .catch(() => {})
-      .then(() => gsap.to(el, {autoAlpha: 1, duration: 0.4}))
+      .then(() => {
+        // Coming back from a project, HomeClient brings the images in view
+        // in itself, one after another.
+        if (!el.dataset.sequenced) gsap.to(el, {autoAlpha: 1, duration: 0.4})
+      })
   }, [])
 
   const handleRef = useCallback(

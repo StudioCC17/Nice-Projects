@@ -74,8 +74,8 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
     setReturning(true)
   }, [])
 
-  // Scroll so the project that was clicked sits where it was on screen, then
-  // fade the page in.
+  // Scroll so the top of that project's first image sits exactly at the top
+  // of the window, then bring the page in, its images one after another.
   // Both happen before the first paint, so there's no jump.
   useGSAP(
     () => {
@@ -86,10 +86,33 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
         const section = document.querySelector<HTMLElement>(
           `[data-project="${CSS.escape(pending.slug)}"]`,
         )
-        if (section) {
-          scrollPageTo(section.getBoundingClientRect().top + window.scrollY - pending.top, {immediate: true})
+        const shown = [...(section?.querySelectorAll('img') ?? [])].filter((img) => img.getClientRects().length)
+        if (shown.length) {
+          const imageTop = Math.min(...shown.map((img) => img.getBoundingClientRect().top))
+          scrollPageTo(Math.round(window.scrollY + imageTop), {immediate: true})
         }
       }
+      const inView = [...document.querySelectorAll<HTMLImageElement>('section[data-project] img')]
+        .filter((img) => {
+          if (!img.getClientRects().length) return false
+          const r = img.getBoundingClientRect()
+          return r.top < window.innerHeight && r.top + Math.max(r.height, 1) > 0
+        })
+        .sort((a, b) => {
+          const ra = a.getBoundingClientRect()
+          const rb = b.getBoundingClientRect()
+          return Math.round(ra.top - rb.top) || ra.left - rb.left
+        })
+      // Once they're all ready (or after 1.5s at most), one after another,
+      // as in the gallery.
+      inView.forEach((img) => {
+        img.dataset.sequenced = 'true'
+      })
+      const ready = Promise.all(inView.map((img) => img.decode().catch(() => {})))
+      const timeout = new Promise((resolve) => setTimeout(resolve, 1500))
+      Promise.race([ready, timeout]).then(() => {
+        gsap.to(inView, {autoAlpha: 1, duration: 0.45, stagger: 0.15})
+      })
       gsap.fromTo(workRef.current, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4})
     },
     {dependencies: [returning]},
