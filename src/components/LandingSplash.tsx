@@ -143,13 +143,14 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
       }
 
       const padX = 0.03 * W
-      const padY = 0.05 * H
+      // Phones keep more room above and below, clear of the browser's bars
+      const padY = (mobile ? 0.08 : 0.05) * H
 
       // Size by share of the screen's area, from one of three bands chosen
       // evenly, so a visit can land small, medium or large whatever the
       // image's shape.
       const bands = mobile
-        ? [[0.3, 0.38], [0.38, 0.48], [0.48, 0.6]]
+        ? [[0.26, 0.33], [0.33, 0.41], [0.41, 0.51]]
         : [[0.2, 0.27], [0.27, 0.36], [0.36, 0.48]]
       const [lo, hi] = bands[Math.floor(Math.random() * bands.length)]
       let w = Math.sqrt(randomBetween(lo, hi) * W * H * aspect)
