@@ -63,7 +63,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-mono);
   color: var(--color-red);
-  padding-top: 5px;
+  padding-top: 3px;
 }
 
 .arrow {
@@ -138,7 +138,7 @@
 
   .projectTitle {
     font-size: 14px;
-    padding-top: 4px;
+    padding-top: 2px;
     padding-bottom: 0;
   }
 }
