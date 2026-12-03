@@ -41,6 +41,17 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min
 }
 
+/** The height of 100svh in pixels: the screen with the browser's bars
+ *  showing. Falls back to the window's height where svh isn't supported. */
+function smallViewportHeight() {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;height:100svh;visibility:hidden;pointer-events:none'
+  document.body.appendChild(probe)
+  const h = probe.offsetHeight
+  probe.remove()
+  return h || window.innerHeight
+}
+
 export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShrunk, paused, onLogoShrunk, onScrolledPast, onStudioClick}: LandingSplashProps) {
   const [imageLoaded, setImageLoaded] = useState(false)
   const sectionRef = useRef<HTMLDivElement>(null)
@@ -85,7 +96,9 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
 
     const place = () => {
       const W = window.innerWidth
-      const H = window.innerHeight
+      // The image is placed within the screen as it is with the browser's
+      // bars showing (svh), so it's never under Safari's bottom bar.
+      const H = smallViewportHeight()
       // A window with no size yet (opening, or not on screen) can't be laid out.
       if (!W || !H) return false
       const mobile = W <= 1024
@@ -367,8 +380,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
             className={styles.imageWrapper}
             style={{
               width: `${splash.width}vw`,
-              height: `${splash.height}vh`,
-              top: `${splash.top}vh`,
+              height: `${splash.height}svh`,
+              top: `${splash.top}svh`,
               left: `${splash.left}vw`,
             }}
           >
