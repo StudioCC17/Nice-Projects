@@ -48,7 +48,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   const [logoLoaded, setLogoLoaded] = useState(false)
   // Only the logo that's displayed counts (the other is display: none).
   const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
-    if (el?.complete && el.naturalWidth > 0 && el.getClientRects().length > 0) {
+    // (The logos are SVGs without a set size, so naturalWidth reads 0.)
+    if (el?.complete && el.getClientRects().length > 0) {
       el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
     }
   }, [])
@@ -219,7 +220,13 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   // through (or after) its fade.
   useGSAP(
     () => {
-      if (logoLoaded) gsap.to(logoRef.current, {autoAlpha: 1, duration: 0.3})
+      if (!logoLoaded) return
+      // Word by word, like the titles (or whole, for a logo we can't split)
+      gsap.set(logoRef.current, {autoAlpha: 1})
+      const words = [...(logoRef.current?.querySelectorAll<HTMLElement>('[data-logo-word]') ?? [])].filter(
+        (el) => el.getClientRects().length,
+      )
+      gsap.fromTo(words, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3, stagger: 0.12})
     },
     {dependencies: [logoLoaded]},
   )
@@ -402,26 +409,13 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
         onClick={logoAtTop ? glideToTop : undefined}
       >
         {logoUrl && (
-          <Image
-            src={logoUrl}
-            alt="Nice Projects"
-            width={1200}
-            height={200}
-            className={`${styles.logo} ${styles.desktopLogo}`}
-            priority
-            ref={handleLogoRef}
-            onLoad={handleLogoLoad}
-          />
+          <LogoWords url={logoUrl} className={styles.desktopLogo} onRef={handleLogoRef} onLoad={handleLogoLoad} />
         )}
         {(logoMobileUrl || logoUrl) && (
-          <Image
-            src={logoMobileUrl || logoUrl}
-            alt="Nice Projects"
-            width={1200}
-            height={200}
-            className={`${styles.logo} ${styles.mobileLogo}`}
-            priority
-            ref={handleLogoRef}
+          <LogoWords
+            url={logoMobileUrl || logoUrl}
+            className={styles.mobileLogo}
+            onRef={handleLogoRef}
             onLoad={handleLogoLoad}
           />
         )}
@@ -440,5 +434,60 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
         </button>
       </nav>
     </>
+  )
+}
+
+// Where the gap between NICE and PROJECTS falls in each logo file (percent of
+// its width, or of its height for the stacked mobile logo), measured from the
+// SVGs. A logo not listed here fades in whole.
+const LOGO_WORD_SPLITS: Record<string, {axis: 'x' | 'y'; at: number}> = {
+  '2c19a28814eb35622b2f6399dcddeec54b07dcda': {axis: 'x', at: 34.2},
+  '1a0863b1375cc1c049d66aba80fc51f48da808ba': {axis: 'y', at: 46.3},
+}
+
+/** The logo as two overlapping copies, each cropped to one word, so the
+ *  words can fade in one after the other. */
+function LogoWords({
+  url,
+  className,
+  onRef,
+  onLoad,
+}: {
+  url: string
+  className: string
+  onRef: (el: HTMLImageElement | null) => void
+  onLoad: (e: React.SyntheticEvent<HTMLImageElement>) => void
+}) {
+  const id = url.split('/').pop()?.split('-')[0] ?? ''
+  const split = LOGO_WORD_SPLITS[id]
+  const image = (style?: React.CSSProperties, extra = false) => (
+    <Image
+      src={url}
+      alt={extra ? '' : 'Nice Projects'}
+      aria-hidden={extra || undefined}
+      width={1200}
+      height={200}
+      className={styles.logo}
+      priority
+      ref={onRef}
+      onLoad={onLoad}
+      data-logo-word
+      style={style}
+    />
+  )
+  if (!split) return <div className={className}>{image()}</div>
+  const rest = 100 - split.at
+  return (
+    <div className={className} style={{position: 'relative'}}>
+      {image({clipPath: split.axis === 'x' ? `inset(0 ${rest}% 0 0)` : `inset(0 0 ${rest}% 0)`})}
+      {image(
+        {
+          position: 'absolute',
+          inset: 0,
+          clipPath: split.axis === 'x' ? `inset(0 0 0 ${split.at}%)` : `inset(${split.at}% 0 0 0)`,
+        },
+        true,
+      )}
+    </div>
   )
 }

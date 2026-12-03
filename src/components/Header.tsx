@@ -44,7 +44,7 @@ export function Header({
   const [startHidden] = useState(shouldFade || concealed)
 
   const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
-    if (el?.complete && el.naturalWidth > 0) {
+    if (el?.complete) {
       el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
     }
   }, [])

@@ -1,6 +1,6 @@
 'use client'
 
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {gsap, useGSAP} from '@/lib/motion'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
@@ -347,7 +347,21 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   // Desktop: the title shows whenever the first slide does, including on
   // coming back round to it. Mobile: a title screen that clears after 2s.
-  useFade(titleRef, isMobile ? showTitle && !!mode : mode === 'desktop' && currentSlide === 0, 0.2)
+  // The big title comes in word by word; it goes all at once.
+  const titleVisible = isMobile ? showTitle && !!mode : mode === 'desktop' && currentSlide === 0
+  useGSAP(
+    () => {
+      const el = titleRef.current
+      if (!el) return
+      if (!titleVisible) {
+        gsap.to(el, {autoAlpha: 0, duration: 0.2})
+        return
+      }
+      gsap.set(el, {autoAlpha: 1})
+      gsap.fromTo(el.querySelectorAll('[data-word]'), {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3, stagger: 0.12})
+    },
+    {dependencies: [titleVisible]},
+  )
   useFade(topBarRef, showNav)
   // On desktop the first slide already shows the title large.
   useFade(topBarTitleRef, isMobile || currentSlide !== 0)
@@ -535,7 +549,14 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       {/* ── Slide Area ──────────────────────────────────────── */}
       <div ref={slideAreaRef} className={styles.slideArea}>
         <div ref={titleRef} className={styles.titleSplash}>
-          <h3 className={styles.titleSplashText}>{title}</h3>
+          <h3 className={styles.titleSplashText}>
+            {title.trim().split(/\s+/).map((word, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <span data-word>{word}</span>
+              </Fragment>
+            ))}
+          </h3>
         </div>
 
         <button
