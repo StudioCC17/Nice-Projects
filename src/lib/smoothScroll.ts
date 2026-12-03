@@ -57,16 +57,37 @@ export function scrollPageTo(top: number, {immediate = false} = {}) {
   else window.scrollTo({top, behavior: immediate ? 'instant' : 'smooth'})
 }
 
-/** A gentle glide back to the top of the page: eased in and out, a little
- *  longer the further down you are (0.8–1.6s). */
-export function glideToTop() {
-  const duration = Math.min(1.6, 0.8 + window.scrollY / 8000)
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+/** A gentle glide to a point on the page, eased in and out. Works the same
+ *  with or without Lenis (touch screens scroll natively), and a touch, wheel
+ *  or key press part-way hands control straight back. */
+export function glideTo(top: number, duration: number) {
   if (page) {
     page.resize()
-    page.scrollTo(0, {
-      duration,
-      easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-      force: true,
-    })
-  } else window.scrollTo({top: 0, behavior: 'smooth'})
+    page.scrollTo(top, {duration, easing: easeInOutCubic, force: true})
+    return
+  }
+  const from = window.scrollY
+  const state = {t: 0}
+  const stop = () => {
+    tween.kill()
+    cleanup()
+  }
+  const events = ['touchstart', 'wheel', 'keydown'] as const
+  const cleanup = () => events.forEach((e) => window.removeEventListener(e, stop))
+  const tween = gsap.to(state, {
+    t: 1,
+    duration,
+    ease: easeInOutCubic,
+    onUpdate: () => window.scrollTo({top: from + (top - from) * state.t, behavior: 'instant'}),
+    onComplete: cleanup,
+  })
+  events.forEach((e) => window.addEventListener(e, stop, {passive: true}))
+}
+
+/** A gentle glide back to the top of the page: a little longer the further
+ *  down you are (0.8–1.6s). */
+export function glideToTop() {
+  glideTo(0, Math.min(1.6, 0.8 + window.scrollY / 8000))
 }

@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
-import {glideToTop, scrollPageTo} from '@/lib/smoothScroll'
+import {glideTo, glideToTop} from '@/lib/smoothScroll'
 import styles from './LandingSplash.module.css'
 
 /** A gallery slide one of the pool images appears on: each image's place as
@@ -304,7 +304,8 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
     triggerShrink()
     if (sectionRef.current) {
       const sectionHeight = sectionRef.current.offsetHeight
-      scrollPageTo(sectionHeight)
+      // A slow, eased glide down to the projects
+      glideTo(sectionHeight, 1.4)
     }
   }, [triggerShrink])
 
