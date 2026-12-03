@@ -349,18 +349,23 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   // coming back round to it. Mobile: a title screen that clears after 2s.
   // The big title comes in word by word; it goes all at once.
   const titleVisible = isMobile ? showTitle && !!mode : mode === 'desktop' && currentSlide === 0
+  // Any fade still running or waiting to start is stopped first: a hide
+  // that hasn't rendered yet would otherwise carry on after a quick show and
+  // leave the title invisible.
   useGSAP(
     () => {
       const el = titleRef.current
       if (!el) return
+      const words = gsap.utils.toArray<HTMLElement>('[data-word]', el)
+      gsap.killTweensOf([el, ...words])
       if (!titleVisible) {
         gsap.to(el, {autoAlpha: 0, duration: 0.2})
         return
       }
       gsap.set(el, {autoAlpha: 1})
-      gsap.fromTo(el.querySelectorAll('[data-word]'), {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3, stagger: 0.12})
+      gsap.fromTo(words, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4, stagger: 0.22})
     },
-    {dependencies: [titleVisible]},
+    {dependencies: [titleVisible, title]},
   )
   useFade(topBarRef, showNav)
   // On desktop the first slide already shows the title large.

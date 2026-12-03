@@ -48,15 +48,13 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   const [logoLoaded, setLogoLoaded] = useState(false)
   // Only the logo that's displayed counts (the other is display: none).
   const handleLogoRef = useCallback((el: HTMLImageElement | null) => {
-    // (The logos are SVGs without a set size, so naturalWidth reads 0.)
-    if (el?.complete && el.getClientRects().length > 0) {
-      el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
-    }
+    // The logos are SVGs: no natural width to check, and decode() isn't
+    // needed (and isn't reliable for them), so loaded is enough.
+    if (el?.complete && el.getClientRects().length > 0) setLogoLoaded(true)
   }, [])
   const handleLogoLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const el = e.currentTarget
-    if (el.getClientRects().length === 0) return
-    el.decode().then(() => setLogoLoaded(true)).catch(() => setLogoLoaded(true))
+    if (el.getClientRects().length > 0) setLogoLoaded(true)
   }, [])
   // Never leave the logo hidden if its load is somehow missed.
   useEffect(() => {
@@ -226,7 +224,7 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
       const words = [...(logoRef.current?.querySelectorAll<HTMLElement>('[data-logo-word]') ?? [])].filter(
         (el) => el.getClientRects().length,
       )
-      gsap.fromTo(words, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3, stagger: 0.12})
+      gsap.fromTo(words, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4, stagger: 0.22})
     },
     {dependencies: [logoLoaded]},
   )
