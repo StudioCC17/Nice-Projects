@@ -659,19 +659,29 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
               data-leaving={index !== currentSlide || undefined}
               className={styles.slideMobile}
             >
-              {view.images.map((img, imgIndex) => (
+              {view.images.map((img, imgIndex) => {
+                const dims = img.image.asset.metadata?.dimensions
+                const sized = dims && dims.width > 0 && dims.height > 0
+                return (
                 <div key={img._key} data-slide-item className={styles.slideMobileItem}>
+                  {/* Sized from the image's own dimensions, so every slide's
+                      image is sized the same way, before it has loaded, and
+                      the credit under the first can't narrow it. */}
                   <img
                     src={urlFor(img.image).width(800).auto('format').url()}
                     alt={img.alt ?? title}
+                    width={sized ? dims.width : undefined}
+                    height={sized ? dims.height : undefined}
                     fetchPriority={index === 0 ? 'high' : undefined}
-                    className={styles.slideImage}
+                    className={`${styles.slideImage} ${sized ? styles.slideImageSized : ''}`}
+                    style={sized ? ({'--aspect': dims.width / dims.height} as React.CSSProperties) : undefined}
                   />
                   {index === 0 && imgIndex === 0 && photographer && (
                     <p className={styles.photoCredit}>Photography by {photographer}</p>
                   )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           )
         })}

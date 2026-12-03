@@ -354,6 +354,25 @@
     max-width: 100%;
     opacity: 0;
     will-change: opacity;
+    /* the tallest an image may be (shorter on sideways phones, below) */
+    --image-max-height: 72dvh;
+  }
+
+  /* As wide as the screen allows (inside the 5vw margins), unless that
+     would make it taller than the limit. Worked out from the image's own
+     shape, never from its container, so the first image (with the credit
+     under it) is sized exactly like every other. */
+  .slideMobile .slideImageSized {
+    width: min(90vw, calc(var(--image-max-height) * var(--aspect)));
+    height: auto;
+    max-width: none;
+    max-height: none;
+  }
+
+  /* The credit takes the image's width and never widens the block */
+  .slideMobileItem .photoCredit {
+    width: 0;
+    min-width: 100%;
   }
 
   .slideMobile .slideImage {
@@ -369,6 +388,9 @@
   @media (orientation: landscape) {
     .slideMobile .slideImage {
       max-height: min(72dvh, calc(100dvh - 190px));
+    }
+    .slideMobileItem {
+      --image-max-height: min(72dvh, calc(100dvh - 190px));
     }
   }
 
