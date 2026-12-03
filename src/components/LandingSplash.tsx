@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import Image from 'next/image'
 import {gsap, useGSAP} from '@/lib/motion'
-import {glideTo, glideToTop} from '@/lib/smoothScroll'
+import {glideDown, glideToTop} from '@/lib/smoothScroll'
 import styles from './LandingSplash.module.css'
 
 /** A gallery slide one of the pool images appears on: each image's place as
@@ -248,9 +248,10 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   // a change mid-animation (window resize, a phone's address bar, the logo
   // loading late) is followed smoothly rather than ending in the wrong place.
   const shrink = useRef({progress: 0})
-  const applyShrink = useCallback(() => {
+  // Where the logo ends up, fully shrunk: its scale, and how far it moves.
+  const shrinkTarget = useCallback(() => {
     const el = logoRef.current
-    if (!el) return
+    if (!el) return null
     const width = el.offsetWidth
     const height = el.offsetHeight
     const top = parseFloat(getComputedStyle(el).top)
@@ -262,9 +263,14 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
     const scale = target && width ? target.width / width : mobile ? 60 / 80 : 40 / 67
     const targetTop = target ? target.top : 10
     // Scaling is from the top edge, which starts at top - height / 2.
-    const p = shrink.current.progress
-    gsap.set(el, {scale: 1 + (scale - 1) * p, y: (targetTop - top + height / 2) * p})
+    return {el, scale, y: targetTop - top + height / 2}
   }, [])
+  const applyShrink = useCallback(() => {
+    const t = shrinkTarget()
+    if (!t) return
+    const p = shrink.current.progress
+    gsap.set(t.el, {scale: 1 + (t.scale - 1) * p, y: t.y * p})
+  }, [shrinkTarget])
 
   useEffect(() => {
     const el = logoRef.current
@@ -308,17 +314,42 @@ export function LandingSplash({logoUrl, logoMobileUrl, images, slides, startShru
   const triggerShrink = useCallback(() => {
     if (hasTriggered.current || pausedRef.current) return
     hasTriggered.current = true
-    gsap.to(shrink.current, {progress: 1, duration: 0.9, delay: 0.1, onUpdate: applyShrink})
+    // Run by the browser on the graphics chip (Web Animations), not a script
+    // step per frame, so it stays perfectly smooth on phones even while the
+    // page is busy, and in step with the content gliding past (smoothScroll).
+    // At the end the same values are set for good and the animation removed,
+    // in the same frame.
+    const t = shrinkTarget()
+    if (t && typeof t.el.animate === 'function') {
+      const transform = (scale: number, y: number) =>
+        `translate(-50%, -50%) translate3d(0px, ${y}px, 0px) scale(${scale}, ${scale})`
+      const anim = t.el.animate([{transform: transform(1, 0)}, {transform: transform(t.scale, t.y)}], {
+        duration: 900,
+        delay: 100,
+        easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)', // GSAP's default ease (power1.out)
+        fill: 'forwards',
+      })
+      anim.onfinish = () => {
+        shrink.current.progress = 1
+        applyShrink()
+        anim.cancel()
+      }
+    } else {
+      gsap.to(shrink.current, {progress: 1, duration: 0.9, delay: 0.1, onUpdate: applyShrink})
+    }
     setLogoAtTop(true)
     onLogoShrunk()
-  }, [onLogoShrunk, applyShrink])
+  }, [onLogoShrunk, applyShrink, shrinkTarget])
 
   const handleClick = useCallback(() => {
     triggerShrink()
     if (sectionRef.current) {
       const sectionHeight = sectionRef.current.offsetHeight
-      // A slow, eased glide down to the projects
-      glideTo(sectionHeight, 1.4)
+      // A slow, eased glide down to the projects. What slides is this
+      // section and the project list after it; the logo and Studio link are
+      // fixed and outside both, so they stay put.
+      const list = sectionRef.current.parentElement?.querySelector<HTMLElement>('[data-project-list]')
+      glideDown(sectionHeight, 1.4, list ? [sectionRef.current, list] : [sectionRef.current])
     }
   }, [triggerShrink])
 

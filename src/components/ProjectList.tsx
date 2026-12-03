@@ -50,7 +50,7 @@ export function ProjectList({projects, onNavigate}: ProjectListProps) {
   if (!projects?.length) return null
 
   return (
-    <div className={styles.projectsList}>
+    <div className={styles.projectsList} data-project-list>
       {projects.map((project, index) => (
         <ProjectSection
           key={project._id}
