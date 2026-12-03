@@ -308,10 +308,11 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
 
   // On desktop the description arrives with the title and the images follow.
   // On mobile the top bar, description and bottom bar wait for the title
-  // splash, which hides itself after 2s.
+  // splash, which hides itself after 2s; the first image starts fading in
+  // just before, so the two overlap.
   useEffect(() => {
     if (!mode) return
-    const delay = isMobile ? 2500 : 1000
+    const delay = isMobile ? 2200 : 1000
     const timers = [
       setTimeout(() => setShowNav(true), isMobile ? delay : 0),
       setTimeout(() => setDescReady(true), isMobile ? delay : 0),
@@ -359,13 +360,14 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       const words = gsap.utils.toArray<HTMLElement>('[data-word]', el)
       gsap.killTweensOf([el, ...words])
       if (!titleVisible) {
-        gsap.to(el, {autoAlpha: 0, duration: 0.2})
+        // On phones a softer fade, crossfading with the first image
+        gsap.to(el, {autoAlpha: 0, duration: isMobile ? 0.5 : 0.2})
         return
       }
       gsap.set(el, {autoAlpha: 1})
       gsap.fromTo(words, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.4, stagger: 0.22})
     },
-    {dependencies: [titleVisible, title]},
+    {dependencies: [titleVisible, title, isMobile]},
   )
   useFade(topBarRef, showNav)
   // On desktop the first slide already shows the title large.
@@ -391,7 +393,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0 : isMobile ? 2.5 : 0.4
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 1.8 : 0.4
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
