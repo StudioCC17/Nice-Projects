@@ -220,6 +220,8 @@
   font-family: var(--font-body);
   font-size: var(--text-caption);
   line-height: 1.4;
+  /* When it wraps, the lines come out about the same length */
+  text-wrap: balance;
 }
 
 .pressLabel {
