@@ -41,9 +41,13 @@ interface Project {
   featuredImages?: FeaturedImages
 }
 
+// Plays the homepage's exit and resolves when it's done; false if a
+// navigation is already under way.
+type OnNavigate = () => Promise<void> | false
+
 interface ProjectListProps {
   projects: Project[]
-  onNavigate?: () => void
+  onNavigate?: OnNavigate
 }
 
 export function ProjectList({projects, onNavigate}: ProjectListProps) {
@@ -119,7 +123,7 @@ function ProjectSection({
   eager,
 }: {
   project: Project
-  onNavigate?: () => void
+  onNavigate?: OnNavigate
   eager: boolean
 }) {
   const router = useRouter()
@@ -139,11 +143,11 @@ function ProjectSection({
     // return, so a raw scrollY would be off by its height).
     const section = e.currentTarget.closest('section')
     const top = section ? section.getBoundingClientRect().top : 0
+    const exit = onNavigate ? onNavigate() : Promise.resolve()
+    if (exit === false) return
     sessionStorage.setItem('scrollPosition', JSON.stringify({slug, top}))
-    onNavigate?.()
-    setTimeout(() => {
-      router.push(href)
-    }, 300)
+    router.prefetch(href)
+    exit.then(() => router.push(href))
   }
 
   return (

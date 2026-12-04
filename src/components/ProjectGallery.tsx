@@ -198,13 +198,18 @@ function PressCredits({press, className}: {press: PressItem[]; className: string
         const href = item.url ?? item.fileUrl
         return (
           <span key={item._key}>
+            {/* The slash is joined to the item after it by a non-breaking
+                space, so a line only ever breaks before a slash. */}
+            {index > 0 && (
+              <>
+                {' '}
+                <span className={styles.pressDivider}>/{'\u00a0'}</span>
+              </>
+            )}
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer" className={styles.pressLink}>{item.publication}</a>
             ) : (
               <span className={styles.pressItem}>{item.publication}</span>
-            )}
-            {index < press.length - 1 && (
-              <span className={styles.pressDivider}> / </span>
             )}
           </span>
         )

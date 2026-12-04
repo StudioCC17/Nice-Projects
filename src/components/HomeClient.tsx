@@ -11,6 +11,22 @@ import styles from './HomeClient.module.css'
 
 const VIEW_CROSSFADE = 0.3 // between Work and Studio
 
+/** The project images on screen, top to bottom, left to right: the order
+ *  they come in on return from a project, and go out on leaving for one. */
+function imagesInView() {
+  return [...document.querySelectorAll<HTMLImageElement>('section[data-project] img')]
+    .filter((img) => {
+      if (!img.getClientRects().length) return false
+      const r = img.getBoundingClientRect()
+      return r.top < window.innerHeight && r.top + Math.max(r.height, 1) > 0
+    })
+    .sort((a, b) => {
+      const ra = a.getBoundingClientRect()
+      const rb = b.getBoundingClientRect()
+      return Math.round(ra.top - rb.top) || ra.left - rb.left
+    })
+}
+
 interface HomeClientProps {
   settings: any
   projects: any[]
@@ -92,17 +108,7 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
           scrollPageTo(Math.round(window.scrollY + imageTop), {immediate: true})
         }
       }
-      const inView = [...document.querySelectorAll<HTMLImageElement>('section[data-project] img')]
-        .filter((img) => {
-          if (!img.getClientRects().length) return false
-          const r = img.getBoundingClientRect()
-          return r.top < window.innerHeight && r.top + Math.max(r.height, 1) > 0
-        })
-        .sort((a, b) => {
-          const ra = a.getBoundingClientRect()
-          const rb = b.getBoundingClientRect()
-          return Math.round(ra.top - rb.top) || ra.left - rb.left
-        })
+      const inView = imagesInView()
       // Once they're all ready (or after 1.5s at most), one after another,
       // as in the gallery.
       inView.forEach((img) => {
@@ -209,11 +215,26 @@ export function HomeClient({settings, projects, studio, initialView = 'work', sp
     {dependencies: [isStudioView]},
   )
 
+  // Leaving for a project: the images on screen fade out one after another,
+  // as they come in, then the rest of the page (logo, header) goes with them.
+  // Resolves when it's done; false if already leaving.
+  const leaving = useRef(false)
   const handleNavigate = () => {
-    // Start from an inline opacity of 1, so the .navigating class (opacity 0)
-    // can't hide the page before the fade has run.
-    gsap.fromTo(workRef.current, {autoAlpha: 1}, {autoAlpha: 0, duration: 0.3})
-    setIsNavigating(true)
+    if (leaving.current) return false as const
+    leaving.current = true
+    const shown = imagesInView()
+    // Images still loading mustn't fade in on their own on the way out.
+    document.querySelectorAll<HTMLImageElement>('section[data-project] img').forEach((img) => {
+      img.dataset.sequenced = 'true'
+    })
+    return new Promise<void>((resolve) => {
+      const tl = gsap.timeline({onComplete: resolve})
+      if (shown.length) tl.to(shown, {autoAlpha: 0, duration: 0.35, stagger: 0.08, ease: 'power1.out'})
+      // Start from an inline opacity of 1, so the .navigating class
+      // (opacity 0) can't hide the page before the fade has run.
+      tl.call(() => setIsNavigating(true), [], shown.length ? '-=0.25' : 0)
+      tl.fromTo(workRef.current, {autoAlpha: 1}, {autoAlpha: 0, duration: 0.3}, '<')
+    })
   }
 
   return (
