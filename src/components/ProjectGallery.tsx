@@ -309,7 +309,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
   // On desktop the description arrives with the title and the images follow.
   // On mobile the top bar, description and bottom bar wait for the title
   // splash, which hides itself after 2s; the first image starts fading in
-  // just before, so the two overlap.
+  // half a second before, so the two overlap.
   useEffect(() => {
     if (!mode) return
     const delay = isMobile ? 2200 : 1000
@@ -393,7 +393,7 @@ export function ProjectGallery({project, nextProject}: ProjectGalleryProps) {
       gsap.killTweensOf(items)
 
       // The very first view waits for the title splash.
-      const firstDelay = hasNavigated.current ? 0 : isMobile ? 1.8 : 0.4
+      const firstDelay = hasNavigated.current ? 0 : isMobile ? 1.3 : 0.4
       const started = performance.now()
       const reveal = contextSafe!(() => {
         if (id !== revealId.current) return
