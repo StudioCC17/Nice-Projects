@@ -60,24 +60,34 @@
 
 .projectTitle {
   display: block;
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
+  /* Set like the photo credit in the galleries */
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
   color: var(--color-red);
   padding-top: 3px;
 }
 
+.projectTitle {
+  --cap: 0.72em;
+}
+
+/* Takes no width, so showing it never moves the title; its top is level
+   with the tops of the title's capitals (see --cap in globals.css). */
 .arrow {
+  display: inline-block;
+  width: 0;
+  position: relative;
+  left: 2px;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 11px;
-  vertical-align: super;
-  padding-left: 2px;
-  display: none;
-  position: absolute;
+  line-height: 1;
+  transform: translateY(calc(0.497em - var(--cap)));
+  visibility: hidden;
 }
 
 .projectLink:hover .arrow {
-  display: inline-block;
-  position: absolute;
+  visibility: visible;
 }
 
 /* ── Mobile Fallback ────────────────────────────────────────── */

@@ -104,31 +104,22 @@
   text-decoration: none;
 }
 
+.sectionContent a {
+  --cap: 0.72em;
+}
+
+/* Its top level with the tops of the link's capitals (see --cap in
+   globals.css) */
 .sectionContent a:hover::after {
   content: '↗';
   font-family: var(--font-mono);
   font-size: 11px;
-  vertical-align: super;
-  padding-left: 2px;
-}
-
-.itemLink:hover {
-  border-bottom: 1px solid transparent;
-}
-
-/* Arrow on hover for links — matches original site */
-.itemLink::after {
-  content: '↗';
-  font-family: var(--font-mono);
-  font-size: 11px;
-  vertical-align: super;
-  padding-left: 2px;
-  display: none;
-}
-
-.itemLink:hover::after {
+  line-height: 1;
   display: inline-block;
+  transform: translateY(calc(0.497em - var(--cap)));
+  padding-left: 2px;
 }
+
 
 
 
